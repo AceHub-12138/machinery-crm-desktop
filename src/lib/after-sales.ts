@@ -111,5 +111,11 @@ export function buildAfterSalesCreatePayload(input: AfterSalesCreateInput) {
 }
 
 export function buildAfterSalesUpdatePayload(input: AfterSalesUpdateInput) {
-  return normalizeAfterSalesOrderFields(input);
+  const payload = normalizeAfterSalesOrderFields(input);
+  // 更新接口约定：显式传 null 才是「清空服务金额」。normalize 对免费工单会省略该字段，
+  // 平台 PUT 收到缺省值时回退旧金额，导致「有偿改免费」必然报「仅质保外有偿服务可填写服务金额」。
+  if (input.orderType !== "OUT_WARRANTY_PAID") {
+    return { ...payload, serviceAmount: null };
+  }
+  return payload;
 }
