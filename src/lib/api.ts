@@ -963,6 +963,17 @@ function previewWrite(path: string): unknown {
   return { ok: true };
 }
 
+/** 请求超时：服务器挂起时避免页面无限转圈（主进程请求无法取消，但渲染层必须给出反馈） */
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new ApiError(message, 0)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  }) as Promise<T>;
+}
+
 /** 平台 API 调用：经主进程转发（自动携带会话 Cookie），401 时广播登录过期；预览模式返回内置示例 */
 export async function api<T = any>(
   path: string,
@@ -974,13 +985,17 @@ export async function api<T = any>(
     const qs = cleaned ? `?${new URLSearchParams(cleaned).toString()}` : "";
     return previewFixture(path + qs) as T;
   }
-  const res: ApiResult = await window.dachuan.request({
-    baseUrl: getServerUrl(),
-    path,
-    method: opts.method || "GET",
-    query: cleanQuery(opts.query),
-    body: opts.body,
-  });
+  const res: ApiResult = await withTimeout(
+    window.dachuan.request({
+      baseUrl: getServerUrl(),
+      path,
+      method: opts.method || "GET",
+      query: cleanQuery(opts.query),
+      body: opts.body,
+    }),
+    30_000,
+    "请求超时（30 秒），请检查网络或服务器状态后重试",
+  );
   if (res.status === 401) {
     window.dispatchEvent(new CustomEvent("dc:unauthorized"));
     throw new ApiError("登录已过期，请重新登录", 401);
