@@ -167,6 +167,15 @@ export function moneyFull(value: unknown, currency: string = "CNY"): string {
   return `${symbol}${Math.round(n).toLocaleString("zh-CN")}`;
 }
 
+/** 本地时区 YYYY-MM-DD（日期输入框默认值用，避免 UTC 造成凌晨显示昨天） */
+export function dateInput(value: unknown = new Date()): string {
+  if (!value) return "";
+  const d = new Date(value as string);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (x: number) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 export function date(value: unknown): string {
   if (!value) return "—";
   const d = new Date(value as string);

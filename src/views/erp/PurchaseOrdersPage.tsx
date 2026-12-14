@@ -3,7 +3,7 @@ import { ArrowLeft, Eye, PackagePlus, Pencil, Plus, Search, XCircle } from "luci
 import { api, getCachedUser } from "../../lib/api";
 import { Pill, Spinner, Empty, ErrorTip, PageHeader, SearchSelect, ConfirmDialog, notify, showToast } from "../../components/ui";
 import { ERP_PURCHASE_ORDER_STATUS } from "../../lib/erp";
-import { date, money } from "../../lib/format";
+import { date, dateInput, money } from "../../lib/format";
 import { navigate } from "../../lib/navigation";
 import type { ErpMaterialRow, ErpPurchaseOrderItemRow, ErpPurchaseOrderRow, ErpSupplierRow } from "../../types";
 
@@ -153,7 +153,7 @@ function PurchaseOrderDetail({ orderId }: { orderId: string | null }) {
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const [form, setForm] = useState<{ supplierId: string; orderDate: string; expectedArrivalDate: string; remark: string; items: OrderLine[] }>({
     supplierId: "",
-    orderDate: new Date().toISOString().slice(0, 10),
+    orderDate: dateInput(),
     expectedArrivalDate: "",
     remark: "",
     items: [{ materialId: "", quantity: "1", unitPrice: "" }],
@@ -177,8 +177,8 @@ function PurchaseOrderDetail({ orderId }: { orderId: string | null }) {
       setOrder(data);
       setForm({
         supplierId: data.supplierId || "",
-        orderDate: data.orderDate ? new Date(data.orderDate).toISOString().slice(0, 10) : "",
-        expectedArrivalDate: data.expectedArrivalDate ? new Date(data.expectedArrivalDate).toISOString().slice(0, 10) : "",
+        orderDate: dateInput(data.orderDate),
+        expectedArrivalDate: dateInput(data.expectedArrivalDate),
         remark: data.remark || "",
         items: (data.items || []).map((item) => ({
           materialId: item.materialId,
