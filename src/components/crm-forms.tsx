@@ -180,7 +180,7 @@ export function CustomerFormSheet({
             <span className="label">省 *</span>
             <SearchSelect
               value={f.province}
-              onChange={(v) => setF((prev) => ({ ...prev, province: v, city: PROVINCE_CITY_MAP[v]?.length ? prev.city : "" }))}
+              onChange={(v) => setF((prev) => ({ ...prev, province: v, city: "" }))}
               placeholder="选择省份"
               options={PROVINCE_OPTIONS.map((p) => ({ value: p, label: p }))}
             />
