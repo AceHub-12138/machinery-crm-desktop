@@ -141,7 +141,9 @@ export function pillTone(map: Record<string, any>, key?: string | null) {
 }
 
 export function money(value: unknown, currency = "CNY"): string {
-  const n = Number(value ?? 0);
+  // 空值显示破折号：原实现 null 被当成 0，界面出现「未知金额 = ¥0.00」的误读
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
   if (!Number.isFinite(n)) return "—";
   const symbol = currency === "CNY" ? "¥" : currency === "USD" ? "$" : currency === "EUR" ? "€" : "";
   const abs = Math.abs(n);
@@ -160,7 +162,8 @@ export function moneyShort(value: unknown): string {
 
 /** 全金额（整数、千分位、币种前缀）：工作台重点卡片用；过亿自动回落缩写防溢出 */
 export function moneyFull(value: unknown, currency: string = "CNY"): string {
-  const n = Number(value ?? 0);
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
   if (!Number.isFinite(n)) return "—";
   if (Math.abs(n) >= 1e8) return moneyShort(n);
   const symbol = currency === "CNY" ? "¥" : currency === "USD" ? "$" : currency === "EUR" ? "€" : "";
