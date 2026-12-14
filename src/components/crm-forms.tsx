@@ -551,7 +551,8 @@ export function ContractFormSheet({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    // 回车提交也会走这里：附件还在上传时必须挡住，否则会提交缺附件或半截数据
+    if (saving || uploading) return;
     setErr("");
     if (!f.customerId) {
       setErr("请选择客户");
@@ -1034,6 +1035,7 @@ export function PaymentFormSheet({
     <Sheet
       title={editing ? "编辑回款" : "登记回款"}
       subtitle={`${contract.contractNo} · ${contract.customer?.companyName || ""}`}
+      dismissible={!saving}
       onClose={onClose}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">

@@ -118,6 +118,14 @@ export function pickSalesTarget(
   return list.find((item) => item.salesUserId === null) || null;
 }
 
+/** 精确匹配某范围的目标（不回退全公司）：弹窗回填只能用这条，否则会把全公司金额当个人目标 */
+export function findExactSalesTarget(
+  targets: SalesTargetItem[] | undefined | null,
+  scopeUserId: string,
+): SalesTargetItem | null {
+  return (targets || []).find((item) => (item.salesUserId || SALES_TARGET_COMPANY_SCOPE) === scopeUserId) || null;
+}
+
 /** 目标展示金额：¥1,000,000.00（与平台 formatMoney 一致） */
 export function formatSalesTargetMoney(value: unknown): string {
   const num = Number(value ?? 0);

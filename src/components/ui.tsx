@@ -91,7 +91,12 @@ export function Sheet({
             <div className="text-base font-semibold truncate">{title}</div>
             {subtitle && <div className="text-xs text-faint mt-0.5 truncate">{subtitle}</div>}
           </div>
-          <button className="btn-ghost !rounded-full !px-2 !py-2" onClick={onClose} title="关闭">
+          <button
+            className="btn-ghost !rounded-full !px-2 !py-2"
+            onClick={canDismiss ? onClose : undefined}
+            disabled={!canDismiss}
+            title={canDismiss ? "关闭" : "保存中，请稍候"}
+          >
             <X size={14} />
           </button>
         </div>

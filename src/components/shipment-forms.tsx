@@ -225,7 +225,8 @@ export function ShipmentFormSheet({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    // 回车提交同样受上传状态约束
+    if (saving || uploading) return;
     setErr("");
     if (!editing && !contractId) {
       setErr("请选择关联合同");

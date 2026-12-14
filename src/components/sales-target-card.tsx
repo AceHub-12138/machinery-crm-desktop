@@ -10,6 +10,7 @@ import {
   SALES_TARGET_PERIOD_OPTIONS,
   buildSalesTargetPayload,
   formatSalesTargetMoney,
+  findExactSalesTarget,
   pickSalesTarget,
   salesTargetActualLabel,
   salesTargetEmptyText,
@@ -55,6 +56,8 @@ export function SalesTargetCard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  // 保存后即使范围/周期没变也要重拉，用一个自增 token 触发
+  const [reloadToken, setReloadToken] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,7 +77,7 @@ export function SalesTargetCard({
     } finally {
       setLoading(false);
     }
-  }, [periodType, year, month, metric]);
+  }, [periodType, year, month, metric, reloadToken]);
 
   useEffect(() => {
     load();
@@ -82,6 +85,8 @@ export function SalesTargetCard({
 
   const effectiveScope = isSuperAdmin ? scopeUserId : currentUserId || scopeUserId;
   const selected = pickSalesTarget(data?.targets, { isSuperAdmin, scopeUserId: effectiveScope, currentUserId });
+  // 弹窗回填只认「该范围自己的目标」：没有个人目标时不能把全公司金额填进去
+  const dialogTarget = findExactSalesTarget(data?.targets, scopeUserId);
   // 有记录但平台没算出完成值 → 视为还没配置目标
   const configured = Boolean(selected && selected.actualAmount !== null && selected.actualAmount !== undefined);
 
@@ -216,8 +221,8 @@ export function SalesTargetCard({
           defaultMonth={month}
           defaultMetric={metric}
           defaultScope={scopeUserId}
-          initialAmount={selected?.targetAmount != null ? String(selected.targetAmount) : ""}
-          initialNote={selected?.note || ""}
+          initialAmount={dialogTarget?.targetAmount != null ? String(dialogTarget.targetAmount) : ""}
+          initialNote={dialogTarget?.note || ""}
           onClose={() => setDialogOpen(false)}
           onSaved={(saved) => {
             setDialogOpen(false);
@@ -227,6 +232,7 @@ export function SalesTargetCard({
             if (saved.periodType === "MONTH") setMonth(saved.periodIndex || month);
             setMetric(saved.metric);
             setScopeUserId(saved.salesUserId || SALES_TARGET_COMPANY_SCOPE);
+            setReloadToken((token) => token + 1);
             notify("销售目标已保存");
           }}
         />

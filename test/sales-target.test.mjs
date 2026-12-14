@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   SALES_TARGET_COMPANY_SCOPE,
   buildSalesTargetPayload,
+  findExactSalesTarget,
   formatSalesTargetMoney,
   normalizeTargetAmount,
   pickSalesTarget,
@@ -129,4 +130,14 @@ test("年份选项：当前年 ±5 共 11 项且升序", () => {
   assert.equal(years[0], 2021);
   assert.equal(years[10], 2031);
   assert.deepEqual(years, [...years].sort((a, b) => a - b));
+});
+
+test("弹窗回填只认该范围自己的目标，不回退全公司", () => {
+  assert.equal(findExactSalesTarget(targets, "u-1")?.id, "mine");
+  assert.equal(findExactSalesTarget(targets, "")?.id, "company");
+  assert.equal(
+    findExactSalesTarget(targets, "u-404"),
+    null,
+    "个人没有目标时不能把全公司金额回填成个人目标",
+  );
 });

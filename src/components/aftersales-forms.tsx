@@ -87,7 +87,7 @@ export function AfterSalesCreateSheet({ onClose, onSaved }: { onClose: () => voi
   };
 
   return (
-    <Sheet title="新建售后工单" subtitle="派发后可通过状态流转推进工单，完成后提交回执" onClose={onClose}>
+    <Sheet title="新建售后工单" subtitle="派发后可通过状态流转推进工单，完成后提交回执" dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{err}</div>}
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
@@ -227,7 +227,7 @@ export function AfterSalesEditSheet({ order, onClose, onSaved }: { order: AfterS
   };
 
   return (
-    <Sheet title="编辑工单" subtitle={`${order.orderNo} · 仅待派发 / 已派发可编辑`} onClose={onClose}>
+    <Sheet title="编辑工单" subtitle={`${order.orderNo} · 仅待派发 / 已派发可编辑`} dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{err}</div>}
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
@@ -321,7 +321,7 @@ export function AfterSalesStatusSheet({ order, onClose, onSaved }: { order: Afte
 
   if (nextStatuses.length === 0) {
     return (
-      <Sheet title="状态流转" onClose={onClose}>
+      <Sheet title="状态流转" dismissible={!saving} onClose={onClose}>
         <div className="panel px-4 py-3 text-sm text-faint">
           当前状态【{label(AFTER_SALES_STATUS, order.status)}】无可用流转操作。
           {order.status === "IN_PROGRESS" && <p className="mt-2 text-xs">处理中的工单请通过【提交回执】完成。</p>}
@@ -332,7 +332,7 @@ export function AfterSalesStatusSheet({ order, onClose, onSaved }: { order: Afte
   }
 
   return (
-    <Sheet title="状态流转" subtitle={`将工单从【${label(AFTER_SALES_STATUS, order.status)}】推进到下一状态`} onClose={onClose}>
+    <Sheet title="状态流转" subtitle={`将工单从【${label(AFTER_SALES_STATUS, order.status)}】推进到下一状态`} dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{err}</div>}
         <div className="flex flex-col gap-1.5">
@@ -405,7 +405,7 @@ export function AfterSalesReceiptSheet({ order, onClose, onSaved }: { order: Aft
   };
 
   return (
-    <Sheet title="提交服务回执" subtitle="仅处理中工单可提交回执，提交后自动流转到【已完成】" onClose={onClose}>
+    <Sheet title="提交服务回执" subtitle="仅处理中工单可提交回执，提交后自动流转到【已完成】" dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{err}</div>}
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
