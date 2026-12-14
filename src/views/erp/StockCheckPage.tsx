@@ -21,6 +21,7 @@ export default function StockCheckPage() {
   // 历史
   const [rows, setRows] = useState<ErpStockCheckRow[] | null>(null);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
+  const snapshotSeqRef = useRef(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [listError, setListError] = useState("");
@@ -65,16 +66,24 @@ export default function StockCheckPage() {
     setWarehouseId(wid);
     setSnapshot([]);
     if (!wid) return;
+    // 切仓库竞态：慢请求返回时若已切到别的仓，直接丢弃
+    const seq = snapshotSeqRef.current + 1;
+    snapshotSeqRef.current = seq;
     try {
       // 平台单页上限 100：必须翻页取全量，否则单仓超过 100 行时盘点会漏盘且无提示
-      const items = await fetchAllPages<ErpInventoryRow>((page, pageSize) =>
-        api<{ items: ErpInventoryRow[]; pagination?: { total?: number; totalPages?: number } }>("/api/erp/inventory", {
-          query: { warehouseId: wid, page: String(page), pageSize: String(pageSize) },
-        }),
+      const items = await fetchAllPages<ErpInventoryRow>(
+        (page, pageSize) =>
+          api<{ items: ErpInventoryRow[]; pagination?: { total?: number; totalPages?: number } }>("/api/erp/inventory", {
+            query: { warehouseId: wid, page: String(page), pageSize: String(pageSize) },
+          }),
+        {
+          onTruncated: (maxRows) =>
+            showToast(`该仓库存超过 ${maxRows} 条，盘点仅覆盖前 ${maxRows} 条，请分批盘点`, "info"),
+        },
       );
-      setSnapshot(items);
+      if (seq === snapshotSeqRef.current) setSnapshot(items);
     } catch (err) {
-      showToast((err as Error).message, "error");
+      if (seq === snapshotSeqRef.current) showToast((err as Error).message, "error");
     }
   };
 
