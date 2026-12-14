@@ -18,6 +18,8 @@
   --color-brandhi: #f89a55;
   --color-branddeep: #c9621a;
   --color-ok: #7cbf8e;
+  /* 兼容别名：历史代码使用 good/bad 语义，主题仅定义了 ok/warn/bad，缺少 good 会让 bg-good/text-good 失效 */
+  --color-good: #7cbf8e;
   --color-warn: #dfb35c;
   --color-bad: #e0644e;
 
@@ -39,6 +41,7 @@
   --color-brandhi: #c25a12;
   --color-branddeep: #a34a0c;
   --color-ok: #35934f;
+  --color-good: #35934f;
   --color-warn: #a8781d;
   --color-bad: #cc4b38;
 
