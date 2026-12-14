@@ -15,6 +15,7 @@ function isReminderGroup(value?: string): value is ReminderGroup {
 
 export default function RemindersView({ initialGroup }: { initialGroup?: string }) {
   const [raw, setRaw] = useState<FollowUpCustomer[] | null>(null);
+  const [totals, setTotals] = useState<{ today: number; overdue: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const scrolledRef = useRef(false);
@@ -25,14 +26,23 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
     if (!silent) setLoading(true);
     else setRefreshing(true);
     try {
-      const result = await api<{ followUpCustomers?: FollowUpCustomer[] }>("/api/dashboard");
+      const result = await api<{
+        followUpCustomers?: FollowUpCustomer[];
+        stats?: { todayFollowUp?: number; overdueFollowUp?: number };
+      }>("/api/dashboard");
       // 防御：仅接受数组契约（平台 service.ts findMany 客户数组）；异常形状按空处理并提示
       const value = result?.followUpCustomers;
       if (!Array.isArray(value)) {
         setRaw([]);
+        setTotals(null);
         showToast("跟进数据格式异常，已按空列表处理", "error");
       } else {
         setRaw(value);
+        // 平台 followUpCustomers 只返回 8 条（take:8），计数必须取服务端真实统计值
+        setTotals({
+          today: Number(result?.stats?.todayFollowUp ?? NaN),
+          overdue: Number(result?.stats?.overdueFollowUp ?? NaN),
+        });
       }
     } catch (error) {
       setRaw([]);
@@ -83,9 +93,9 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
     );
   }
 
-  const todayCount = todayList.length;
+  const todayCount = Number.isFinite(totals?.today) ? Number(totals?.today) : todayList.length;
   const upcomingCount = upcomingList.length;
-  const overdueCount = overdueList.length;
+  const overdueCount = Number.isFinite(totals?.overdue) ? Number(totals?.overdue) : overdueList.length;
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
