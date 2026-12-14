@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Paperclip, Trash2, X } from "lucide-react";
 import { ApiError, api, uploadFile } from "../lib/api";
 import {
@@ -398,6 +398,24 @@ export function ContractFormSheet({
   const [customers, setCustomers] = useState<CustomerRow[] | null>(null);
   const [products, setProducts] = useState<ProductRow[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
+  const [customerQuerying, setCustomerQuerying] = useState(false);
+  const customerSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 客户总量可能远超单页 100：下拉改为服务端关键词搜索，避免旧客户搜不到、无法建合同
+  const searchCustomers = useCallback((keyword: string) => {
+    if (customerSearchTimer.current) clearTimeout(customerSearchTimer.current);
+    customerSearchTimer.current = setTimeout(() => {
+      const kw = keyword.trim();
+      setCustomerQuerying(true);
+      api<{ customers: CustomerRow[] }>("/api/customers", {
+        query: { page: "1", pageSize: kw ? "50" : "100", search: kw || undefined },
+      })
+        .then((res) => setCustomers(res.customers || []))
+        .catch(() => { /* 搜索失败保留旧列表，避免下拉瞬间清空 */ })
+        .finally(() => setCustomerQuerying(false));
+    }, 300);
+  }, []);
+
   const [uploading, setUploading] = useState(false);
   const [f, setF] = useState({
     customerId: contract?.customer?.id || quote?.customerId || "",
@@ -450,8 +468,7 @@ export function ContractFormSheet({
   useEffect(() => {
     let alive = true;
     Promise.all([
-      // 注意：后端限制每页最多100条，如果客户总数超过100，部分客户可能不在下拉列表中
-      // TODO: 实现服务端关键词搜索和分页加载
+      // 首屏只取前 100 条做默认列表，超过部分通过 onQuery 服务端搜索
       api<{ customers: CustomerRow[] }>("/api/customers", { query: { page: "1", pageSize: "100" } }),
       api<ProductRow[]>("/api/products"),
     ])
@@ -659,7 +676,9 @@ export function ContractFormSheet({
               value={f.customerId}
               onChange={(v) => set("customerId", v)}
               placeholder={customers === null ? "客户列表加载中……" : "点击选择客户，支持按名称搜索"}
-              searchPlaceholder="输入公司名称筛选…"
+              searchPlaceholder="输入公司名称搜索…"
+              onQuery={searchCustomers}
+              loading={customerQuerying}
               disabled={customers === null || fromQuote}
               options={(customers || []).map((c) => ({
                 value: c.id,
