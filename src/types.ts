@@ -28,6 +28,7 @@ export interface CustomerRow {
 export interface CustomerContractBrief {
   id: string;
   contractNo?: string;
+  currency?: string;
   amount: string | number;
   paidAmount: string | number;
   unpaidAmount?: string | number | null;

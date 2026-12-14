@@ -381,7 +381,15 @@ function CustomerDetail({
   }, [customer.id, refresh]);
 
   const contracts = customer.contracts || [];
-  const totalAmount = contracts.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+  // 不同币种不能直接相加：按币种分组后再分别展示，避免 USD/EUR 金额被当成人民币合计
+  const contractTotals = contracts.reduce<Record<string, number>>((acc, c) => {
+    const currency = c.currency || "CNY";
+    acc[currency] = (acc[currency] || 0) + Number(c.amount || 0);
+    return acc;
+  }, {});
+  const contractTotalText = Object.entries(contractTotals)
+    .map(([currency, amount]) => money(amount, currency))
+    .join(" + ");
 
   return (
     <Sheet
@@ -515,7 +523,7 @@ function CustomerDetail({
             <span className="label flex items-center gap-1.5">
               <FileText size={12} /> 合同概况（{contracts.length}）
             </span>
-            {contracts.length > 0 && <span className="mono text-xs text-brandhi">{money(totalAmount)}</span>}
+            {contracts.length > 0 && <span className="mono text-xs text-brandhi">{contractTotalText}</span>}
           </div>
           {contracts.length === 0 ? (
             <div className="text-xs text-faint py-2">暂无合同</div>
@@ -525,7 +533,7 @@ function CustomerDetail({
                 <div key={ct.id} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="mono text-xs text-dim">{ct.contractNo || ct.id.slice(0, 8)}</div>
-                    <div className="mono text-sm mt-0.5">{money(ct.amount)}</div>
+                    <div className="mono text-sm mt-0.5">{money(ct.amount, ct.currency || "CNY")}</div>
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <Pill tone={pillTone(PAYMENT_STATUS, ct.paymentStatus)}>{label(PAYMENT_STATUS, ct.paymentStatus)}</Pill>
