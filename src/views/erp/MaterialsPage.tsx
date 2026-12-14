@@ -78,8 +78,9 @@ export default function MaterialsPage() {
 
   useEffect(() => {
     void loadCategories();
-    api<SupplierBrief[]>("/api/erp/suppliers")
-      .then((data) => setSuppliers(Array.isArray(data) ? data : []))
+    // 平台 /api/erp/suppliers 返回 { items, pagination }，不是裸数组；原实现按数组处理导致下拉恒为空。
+    api<{ items: SupplierBrief[] }>("/api/erp/suppliers", { query: { page: "1", pageSize: "100" } })
+      .then((data) => setSuppliers(Array.isArray(data?.items) ? data.items : []))
       .catch(() => setSuppliers([]));
   }, [loadCategories]);
 
