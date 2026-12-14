@@ -144,6 +144,19 @@ test("collectPrintRows 逐页拉全量并在 1000 条截断", async () => {
   assert.equal(truncated.truncated, true);
 });
 
+test("collectPrintRows 支持平台 pagination.total 契约，不再静默截断", async () => {
+  const all = Array.from({ length: 250 }, (_, i) => i);
+  const result = await collectPrintRows(
+    (page, pageSize) => Promise.resolve({
+      items: all.slice((page - 1) * pageSize, page * pageSize),
+      pagination: { total: all.length },
+    }),
+    { pageSize: 100 },
+  );
+  assert.equal(result.items.length, 250);
+  assert.equal(result.truncated, false);
+});
+
 // ---------- ERP 角色权限与深链 ----------
 
 test("ERP 权限：三角色按平台矩阵可见，销售/外贸不可见", () => {

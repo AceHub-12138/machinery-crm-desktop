@@ -246,13 +246,16 @@ export function isValidVoidReason(reason: string): boolean {
 
 /** 打印数据收集：逐页拉全量，超过 maxRows 截断（与平台 collectPrintResults 一致） */
 export async function collectPrintRows<T>(
-  fetchPage: (page: number, pageSize: number) => Promise<{ items: T[]; total?: number }>,
+  // 平台列表接口统一返回 { items, pagination: { total } }，同时兼容直接返回 total 的旧契约
+  fetchPage: (page: number, pageSize: number) => Promise<{ items: T[]; total?: number; pagination?: { total?: number } }>,
   options: { maxRows?: number; pageSize?: number } = {},
 ): Promise<{ items: T[]; truncated: boolean }> {
   const maxRows = options.maxRows ?? 1000;
   const pageSize = options.pageSize ?? 100;
   const first = await fetchPage(1, pageSize);
-  const total = Number(first.total ?? first.items.length);
+  // 修复：原实现只读 first.total，而调用方返回 pagination.total，导致 total 恒等于当页条数，
+  // 超过一页的记录会被静默截断且 truncated 恒为 false。
+  const total = Number(first.pagination?.total ?? first.total ?? first.items.length);
   const items = [...first.items];
   const pages = Math.min(Math.ceil(total / pageSize), Math.ceil(maxRows / pageSize));
   for (let p = 2; p <= pages; p += 1) {
