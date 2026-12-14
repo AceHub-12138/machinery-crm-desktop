@@ -233,8 +233,30 @@ async function readResult(res: Response): Promise<ApiResult> {
   return { status: res.status, ok: res.ok, json, text: json === undefined ? text : undefined };
 }
 
-async function getCsrf(baseUrl: string): Promise<string> {
-  const res = await platformFetch(baseUrl, "/api/auth/csrf");
+/** 登录/会话校验超时：服务器挂起时不能让启动页无限转圈 */
+function withTimeout(ms: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return { signal: controller.signal, done: () => clearTimeout(timer) };
+}
+
+/** 登录前清掉旧的鉴权 Cookie，避免登录失败后仍以旧账号通过会话校验 */
+async function clearAuthCookies() {
+  const ses = getSession();
+  const cookies = await ses.cookies.get({}).catch(() => []);
+  await Promise.all(
+    cookies
+      .filter((cookie) => /^(__Secure-)?(__Host-)?(authjs|next-auth)\./i.test(cookie.name))
+      .map((cookie) => {
+        const host = (cookie.domain || "").replace(/^\./, "");
+        const url = `${cookie.secure ? "https" : "http"}://${host}${cookie.path || "/"}`;
+        return ses.cookies.remove(url, cookie.name).catch(() => undefined);
+      }),
+  );
+}
+
+async function getCsrf(baseUrl: string, signal?: AbortSignal): Promise<string> {
+  const res = await platformFetch(baseUrl, "/api/auth/csrf", signal ? { signal } : {});
   if (!res.ok) throw new Error(`无法连接服务器（${res.status}），请检查服务器地址`);
   const data = (await res.json()) as { csrfToken?: string };
   if (!data.csrfToken) throw new Error("服务器未返回登录凭据");
@@ -267,14 +289,17 @@ ipcMain.handle("api:request", async (_e, payload: {
 });
 
 ipcMain.handle("auth:login", async (_e, payload: { baseUrl: string; email: string; password: string }) => {
+  const timeout = withTimeout(15_000);
   try {
     const base = normalizeBaseUrl(payload.baseUrl);
-    const csrfToken = await getCsrf(base);
+    await clearAuthCookies();
+    const csrfToken = await getCsrf(base, timeout.signal);
     const form = new URLSearchParams({ csrfToken, email: payload.email, password: payload.password, callbackUrl: base + "/", json: "true" });
     await getSession().fetch(base + "/api/auth/callback/credentials", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: form.toString(),
+      signal: timeout.signal,
     });
     // 注意：session.fetch 默认 follow redirect，Set-Cookie 在跳转前已写入会话分区，随后用会话接口验证登录结果
     const sess = await platformFetch(base, "/api/auth/session");
@@ -282,17 +307,26 @@ ipcMain.handle("auth:login", async (_e, payload: { baseUrl: string; email: strin
     const user = data && typeof data === "object" && data.user ? data.user : null;
     return { ok: !!user, user };
   } catch (err) {
-    return { ok: false, error: (err as Error).message };
+    const aborted = (err as Error).name === "AbortError";
+    return { ok: false, error: aborted ? "连接服务器超时（15 秒），请检查网络或服务器状态" : (err as Error).message };
+  } finally {
+    timeout.done();
   }
 });
 
 ipcMain.handle("auth:session", async (_e, baseUrl: string) => {
+  const timeout = withTimeout(8_000);
   try {
-    const res = await platformFetch(baseUrl, "/api/auth/session");
+    const res = await platformFetch(baseUrl, "/api/auth/session", { signal: timeout.signal });
     const data = (await res.json().catch(() => null)) as { user?: unknown } | null;
+    // 注意：网络异常不能等同于「未登录」，否则启动时会误清本地缓存
+    if (!res.ok) return { user: null, error: `会话校验失败（HTTP ${res.status}）` };
     return { user: data && typeof data === "object" && data.user ? data.user : null };
-  } catch {
-    return { user: null };
+  } catch (err) {
+    const aborted = (err as Error).name === "AbortError";
+    return { user: null, error: aborted ? "连接服务器超时" : `网络异常：${(err as Error).message}` };
+  } finally {
+    timeout.done();
   }
 });
 
@@ -420,6 +454,9 @@ function buildSamplePdf(): Buffer {
   return Buffer.from(body, "latin1");
 }
 
+/** 附件下载上限：避免一次性把超大文件读进内存导致进程崩溃 */
+const MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;
+
 // 平台把 /uploads/* 重写为 /api/uploads/*（带鉴权），响应体是文件本身而非 JSON；
 // 本地 file:// 页面无法直接用相对路径显示这些图片，必须经会话 Cookie 取回后转 data URL
 ipcMain.handle("fetch:binary", async (_e, payload: { baseUrl: string; path: string }): Promise<ApiResult> => {
@@ -447,20 +484,35 @@ ipcMain.handle("attachment:save", async (
   payload: { baseUrl: string; path: string; name?: string },
 ): Promise<{ saved: boolean; filePath?: string; error?: string }> => {
   if (isPreviewMode()) return { saved: false, error: "预览模式不支持下载附件" };
+  const timeout = withTimeout(120_000);
   try {
-    const res = await platformFetch(payload.baseUrl, payload.path);
+    const res = await platformFetch(payload.baseUrl, payload.path, { signal: timeout.signal });
     if (!res.ok) return { saved: false, error: `资源获取失败（${res.status}）` };
     const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > MAX_ATTACHMENT_BYTES) {
+      return { saved: false, error: `文件超过 ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)}MB，暂不支持下载` };
+    }
     const name = (payload.name || decodeURIComponent(payload.path.split("?")[0].split("/").pop() || "attachment"))
       .replace(/[\\/:*?"<>|]/g, "_");
     const target = mainWindow
       ? await dialog.showSaveDialog(mainWindow, { defaultPath: name })
       : await dialog.showSaveDialog({ defaultPath: name });
     if (target.canceled || !target.filePath) return { saved: false };
-    await fs.promises.writeFile(target.filePath, buf);
+    // 先写临时文件再原子改名：写入中途失败不会留下半截文件覆盖原文件
+    const tempPath = `${target.filePath}.part`;
+    try {
+      await fs.promises.writeFile(tempPath, buf);
+      await fs.promises.rename(tempPath, target.filePath);
+    } catch (writeError) {
+      await fs.promises.unlink(tempPath).catch(() => undefined);
+      throw writeError;
+    }
     return { saved: true, filePath: target.filePath };
   } catch (err) {
-    return { saved: false, error: `保存失败：${(err as Error).message}` };
+    const aborted = (err as Error).name === "AbortError";
+    return { saved: false, error: aborted ? "下载超时（120 秒），请重试" : `保存失败：${(err as Error).message}` };
+  } finally {
+    timeout.done();
   }
 });
 

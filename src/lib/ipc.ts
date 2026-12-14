@@ -16,7 +16,7 @@ export interface DachuanBridge {
     body?: unknown;
   }): Promise<ApiResult>;
   login(payload: { baseUrl: string; email: string; password: string }): Promise<{ ok: boolean; user?: SessionUser; error?: string }>;
-  session(baseUrl: string): Promise<{ user: SessionUser | null }>;
+  session(baseUrl: string): Promise<{ user: SessionUser | null; error?: string }>;
   logout(baseUrl: string): Promise<{ ok: boolean }>;
   openExternal(url: string): Promise<void>;
   setTheme(mode: "dark" | "light"): Promise<{ ok: boolean }>;

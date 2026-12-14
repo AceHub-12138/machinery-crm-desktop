@@ -103,9 +103,14 @@ function Shell() {
         setView(defaultViewForRole(res.user.role));
         setNavigationParams(undefined);
         setConnected(true);
+      } else if (res.error) {
+        // 网络异常/超时：保留缓存与界面，只标记未连接，避免把「连不上」当成「已登出」而清缓存
+        setUser(cached);
+        setConnected(false);
       } else {
         setUser(null);
         cacheUser(null);
+        setConnected(false);
       }
       setBooting(false);
     })();
