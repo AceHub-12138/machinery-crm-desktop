@@ -83,7 +83,10 @@ export default function AfterSalesView({ initialFilters, focusId }: { initialFil
       if (requestId !== loadRequestRef.current) return;
       setRows(res.items);
       setTotal(res.total);
-      setTotalPages(Math.max(1, Math.ceil(res.total / res.pageSize)));
+      const pages = Math.max(1, Math.ceil(res.total / res.pageSize));
+      setTotalPages(pages);
+      // 筛选后总数变少时把页码拉回最后一页，避免停在空页
+      if (page > pages) setPage(pages);
       if (statsRes) setStats(statsRes);
     } catch (err) {
       if (requestId === loadRequestRef.current) setError((err as Error).message);
