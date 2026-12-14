@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, XCircle, AlertTriangle, ExternalLink } from "lucide-react";
 import { api, getCachedUser } from "../lib/api";
 import { showToast } from "../components/ui";
-import { date } from "../lib/format";
+import { date, money } from "../lib/format";
 
 interface ContractUnlockRequest {
   id: string;
@@ -20,6 +20,8 @@ interface ContractUnlockRequest {
     id: string;
     contractNo: string;
     equipmentName: string;
+    amount?: string | number;
+    currency?: string;
     customer?: {
       id: string;
       companyName: string;
@@ -204,6 +206,11 @@ export default function ContractUnlockRequestsView() {
                       {item.contract?.equipmentName && (
                         <p className="mt-0.5 text-xs text-faint">
                           设备：{item.contract.equipmentName}
+                        </p>
+                      )}
+                      {item.contract?.amount != null && (
+                        <p className="mt-0.5 text-xs text-faint">
+                          金额：{money(item.contract.amount, item.contract.currency || "CNY")}
                         </p>
                       )}
                     </div>

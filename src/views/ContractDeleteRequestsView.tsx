@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Trash2 } from "lucide-react";
 import { api, getCachedUser } from "../lib/api";
 import { showToast } from "../components/ui";
-import { date } from "../lib/format";
+import { date, money } from "../lib/format";
 
 interface ContractDeleteRequest {
   id: string;
@@ -21,6 +21,7 @@ interface ContractDeleteRequest {
     contractNo: string;
     equipmentName: string;
     amount?: number | string;
+    currency?: string;
     customer?: {
       id: string;
       companyName: string;
@@ -228,7 +229,7 @@ export default function ContractDeleteRequestsView() {
                       {item.contract?.equipmentName && (
                         <p className="mt-0.5 text-xs text-faint">
                           设备：{item.contract.equipmentName}
-                          {item.contract.amount && ` · 金额：¥${Number(item.contract.amount).toLocaleString()}`}
+                          {item.contract.amount != null && ` · 金额：${money(item.contract.amount, item.contract.currency || "CNY")}`}
                         </p>
                       )}
                     </div>
