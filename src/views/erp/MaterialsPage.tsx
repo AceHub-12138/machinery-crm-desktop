@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileDown, Pencil, Plus, RefreshCw, Search, SlidersHorizontal, Trash2, Upload } from "lucide-react";
 import { api, getCachedUser } from "../../lib/api";
 import { Spinner, Empty, ErrorTip, PageHeader, Sheet, ConfirmDialog, SearchSelect, notify, showToast } from "../../components/ui";
-import { ERP_MATERIAL_UNITS, flattenCategories } from "../../lib/erp";
+import { fetchAllPages, ERP_MATERIAL_UNITS, flattenCategories } from "../../lib/erp";
 import { money } from "../../lib/format";
 import { MaterialImportDialog, downloadMaterialImportTemplate } from "./MaterialImportDialog";
 import type { ErpMaterialCategoryRow, ErpMaterialRow } from "../../types";
@@ -78,10 +78,22 @@ export default function MaterialsPage() {
 
   useEffect(() => {
     void loadCategories();
-    // 平台 /api/erp/suppliers 返回 { items, pagination }，不是裸数组；原实现按数组处理导致下拉恒为空。
-    api<{ items: SupplierBrief[] }>("/api/erp/suppliers", { query: { page: "1", pageSize: "100" } })
-      .then((data) => setSuppliers(Array.isArray(data?.items) ? data.items : []))
-      .catch(() => setSuppliers([]));
+    // 平台 /api/erp/suppliers 返回 { items, pagination }；单页上限 100，必须翻页取全量
+    fetchAllPages<SupplierBrief>(
+      (page, pageSize) =>
+        api<{ items: SupplierBrief[]; pagination?: { total?: number; totalPages?: number } }>("/api/erp/suppliers", {
+          query: { page: String(page), pageSize: String(pageSize) },
+        }),
+      {
+        onTruncated: (maxRows) =>
+          showToast(`供应商超过 ${maxRows} 条，仅加载前 ${maxRows} 条，请用搜索定位`, "info"),
+      },
+    )
+      .then(setSuppliers)
+      .catch((error) => {
+        setSuppliers([]);
+        showToast(error instanceof Error ? `供应商加载失败：${error.message}` : "供应商加载失败", "error");
+      });
   }, [loadCategories]);
 
   const onSearchInput = (value: string) => {

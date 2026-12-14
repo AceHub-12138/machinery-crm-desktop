@@ -21,6 +21,7 @@ export default function StockOutPage() {
   const [warehouses, setWarehouses] = useState<ErpWarehouseRow[]>([]);
   const [materials, setMaterials] = useState<ErpMaterialRow[]>([]);
   const [inventories, setInventories] = useState<ErpInventoryRow[]>([]);
+  const [inventoryError, setInventoryError] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
   const [batchNo, setBatchNo] = useState("");
   const [stockOutType, setStockOutType] = useState("PRODUCTION");
@@ -65,16 +66,34 @@ export default function StockOutPage() {
   useEffect(() => {
     if (!warehouseId) {
       setInventories([]);
+      setInventoryError("");
       return;
     }
+    let alive = true;
+    setInventoryError("");
     // 平台单页上限 100：必须翻页取全量，否则超过 100 种的物料会显示可用 0、无法出库
-    fetchAllPages<ErpInventoryRow>((page, pageSize) =>
-      api<{ items: ErpInventoryRow[]; pagination?: { total?: number; totalPages?: number } }>("/api/erp/inventory", {
-        query: { warehouseId, page: String(page), pageSize: String(pageSize) },
-      }),
+    fetchAllPages<ErpInventoryRow>(
+      (page, pageSize) =>
+        api<{ items: ErpInventoryRow[]; pagination?: { total?: number; totalPages?: number } }>("/api/erp/inventory", {
+          query: { warehouseId, page: String(page), pageSize: String(pageSize) },
+        }),
+      {
+        onTruncated: (maxRows) =>
+          showToast(`库存超过 ${maxRows} 条，仅加载前 ${maxRows} 条，请用搜索定位物料`, "info"),
+      },
     )
-      .then(setInventories)
-      .catch(() => setInventories([]));
+      .then((rows) => {
+        // 切仓库时旧请求可能后返回，直接丢弃避免串仓
+        if (alive) setInventories(rows);
+      })
+      .catch((error) => {
+        if (!alive) return;
+        setInventories([]);
+        setInventoryError(error instanceof Error ? error.message : "库存台账加载失败");
+      });
+    return () => {
+      alive = false;
+    };
   }, [warehouseId]);
 
   const buildHistoryQuery = useCallback(() => ({
@@ -184,6 +203,11 @@ export default function StockOutPage() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="px-6 pt-5 pb-4">
+        {inventoryError && (
+          <div className="mb-3">
+            <ErrorTip message={`库存台账加载失败：${inventoryError}。可用量可能显示为 0，请勿据此判断库存不足。`} />
+          </div>
+        )}
         <PageHeader title="出库单" sub="确认即扣减库存并写入流水；工单领料的超领确认在生产工单页进行">
           <button className="btn-ghost" disabled={printing} onClick={() => void handlePrint()}>
             <Printer size={15} />

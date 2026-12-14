@@ -227,9 +227,11 @@ export default function ContractDeleteRequestsView() {
                           "未知区域"}
                       </p>
                       {item.contract?.equipmentName && (
+                        <p className="mt-0.5 text-xs text-faint">设备：{item.contract.equipmentName}</p>
+                      )}
+                      {item.contract?.amount != null && (
                         <p className="mt-0.5 text-xs text-faint">
-                          设备：{item.contract.equipmentName}
-                          {item.contract.amount != null && ` · 金额：${money(item.contract.amount, item.contract.currency || "CNY")}`}
+                          金额：{money(item.contract.amount, item.contract.currency || "CNY")}
                         </p>
                       )}
                     </div>

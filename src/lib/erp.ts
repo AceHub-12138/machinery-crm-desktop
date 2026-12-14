@@ -247,7 +247,7 @@ export function isValidVoidReason(reason: string): boolean {
 /** 逐页拉取全量列表：平台列表接口单页上限 100，超出必须翻页，避免可用库存/盘点快照被静默截断 */
 export async function fetchAllPages<T>(
   fetchPage: (page: number, pageSize: number) => Promise<{ items: T[]; pagination?: { total?: number; totalPages?: number } }>,
-  options: { pageSize?: number; maxRows?: number } = {},
+  options: { pageSize?: number; maxRows?: number; onTruncated?: (maxRows: number) => void } = {},
 ): Promise<T[]> {
   const pageSize = options.pageSize ?? 100;
   const maxRows = options.maxRows ?? 5000;
@@ -260,6 +260,8 @@ export async function fetchAllPages<T>(
     if (!next.items.length) break;
     items.push(...next.items);
   }
+  // 达到上限必须让调用方提示用户，否则会以为「就这么多」
+  if (total > maxRows) options.onTruncated?.(maxRows);
   return items.slice(0, maxRows);
 }
 

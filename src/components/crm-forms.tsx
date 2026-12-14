@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Paperclip, Trash2, X } from "lucide-react";
 import { ApiError, api, uploadFile } from "../lib/api";
 import {
@@ -402,19 +402,48 @@ export function ContractFormSheet({
   const customerSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 客户总量可能远超单页 100：下拉改为服务端关键词搜索，避免旧客户搜不到、无法建合同
+  const customerSearchSeq = useRef(0);
   const searchCustomers = useCallback((keyword: string) => {
     if (customerSearchTimer.current) clearTimeout(customerSearchTimer.current);
+    const seq = customerSearchSeq.current + 1;
+    customerSearchSeq.current = seq;
     customerSearchTimer.current = setTimeout(() => {
       const kw = keyword.trim();
       setCustomerQuerying(true);
       api<{ customers: CustomerRow[] }>("/api/customers", {
         query: { page: "1", pageSize: kw ? "50" : "100", search: kw || undefined },
       })
-        .then((res) => setCustomers(res.customers || []))
+        .then((res) => {
+          // 只接受最后一次请求的结果，避免慢请求覆盖新关键词
+          if (seq === customerSearchSeq.current) setCustomers(res.customers || []);
+        })
         .catch(() => { /* 搜索失败保留旧列表，避免下拉瞬间清空 */ })
-        .finally(() => setCustomerQuerying(false));
+        .finally(() => {
+          if (seq === customerSearchSeq.current) setCustomerQuerying(false);
+        });
     }, 300);
   }, []);
+
+  // 已选客户（编辑 / 报价转合同）可能不在当前搜索结果里，单独钉住以便回显名称
+  const [pinnedCustomer, setPinnedCustomer] = useState<CustomerRow | null>(null);
+  useEffect(() => {
+    if (contract?.customer) setPinnedCustomer(contract.customer as CustomerRow);
+  }, [contract?.customer]);
+  useEffect(() => {
+    if (!fromQuote || !quote?.customerId) return;
+    let alive = true;
+    api<CustomerRow>(`/api/customers/${quote.customerId}`)
+      .then((row) => { if (alive && row?.id) setPinnedCustomer(row); })
+      .catch(() => { /* 取不到就退化为空标签，不影响提交 */ });
+    return () => { alive = false; };
+  }, [fromQuote, quote?.customerId]);
+  const customerOptions = useMemo(() => {
+    const list = customers || [];
+    if (pinnedCustomer && !list.some((row) => row.id === pinnedCustomer.id)) {
+      return [pinnedCustomer, ...list];
+    }
+    return list;
+  }, [customers, pinnedCustomer]);
 
   const [uploading, setUploading] = useState(false);
   const [f, setF] = useState({
@@ -691,7 +720,7 @@ export function ContractFormSheet({
               onQuery={searchCustomers}
               loading={customerQuerying}
               disabled={customers === null || fromQuote}
-              options={(customers || []).map((c) => ({
+              options={customerOptions.map((c) => ({
                 value: c.id,
                 label: c.companyName,
                 sub: [c.contactName, [c.province, c.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || undefined,

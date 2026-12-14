@@ -15,7 +15,7 @@ function isReminderGroup(value?: string): value is ReminderGroup {
 
 export default function RemindersView({ initialGroup }: { initialGroup?: string }) {
   const [raw, setRaw] = useState<FollowUpCustomer[] | null>(null);
-  const [totals, setTotals] = useState<{ today: number; overdue: number } | null>(null);
+  const [totals, setTotals] = useState<{ today: number; upcoming: number; overdue: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const scrolledRef = useRef(false);
@@ -28,7 +28,7 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
     try {
       const result = await api<{
         followUpCustomers?: FollowUpCustomer[];
-        stats?: { todayFollowUp?: number; overdueFollowUp?: number };
+        stats?: { todayFollowUp?: number; overdueFollowUp?: number; sevenDayFollowUp?: number };
       }>("/api/dashboard");
       // 防御：仅接受数组契约（平台 service.ts findMany 客户数组）；异常形状按空处理并提示
       const value = result?.followUpCustomers;
@@ -41,6 +41,7 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
         // 平台 followUpCustomers 只返回 8 条（take:8），计数必须取服务端真实统计值
         setTotals({
           today: Number(result?.stats?.todayFollowUp ?? NaN),
+          upcoming: Number(result?.stats?.sevenDayFollowUp ?? NaN),
           overdue: Number(result?.stats?.overdueFollowUp ?? NaN),
         });
       }
@@ -94,8 +95,14 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
   }
 
   const todayCount = Number.isFinite(totals?.today) ? Number(totals?.today) : todayList.length;
-  const upcomingCount = upcomingList.length;
+  const upcomingCount = Number.isFinite(totals?.upcoming) ? Number(totals?.upcoming) : upcomingList.length;
   const overdueCount = Number.isFinite(totals?.overdue) ? Number(totals?.overdue) : overdueList.length;
+  // 平台 followUpCustomers 只返回前 8 条：总数与展示条数不一致时必须明示，不能让用户以为只有 8 条
+  const serverTotal = [totals?.today, totals?.upcoming, totals?.overdue].reduce<number>(
+    (sum, value) => sum + (Number.isFinite(value) ? Number(value) : 0),
+    0,
+  );
+  const truncated = raw !== null && serverTotal > raw.length;
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -161,6 +168,21 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
               </div>
             </div>
           </div>
+
+          {truncated && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-dim">
+              <span>
+                当前仅展示前 {raw?.length ?? 0} 条，共 {serverTotal} 条待跟进
+              </span>
+              <button
+                type="button"
+                className="btn-ghost !px-3 !py-1.5 text-xs"
+                onClick={() => navigate("/customers")}
+              >
+                去客户列表查看全部
+              </button>
+            </div>
+          )}
 
           {/* 今日待跟进列表 */}
           <section id={GROUP_IDS.today} className={`space-y-3 scroll-mt-4 ${group === "today" ? "rounded-2xl ring-2 ring-brand/40 p-1" : ""}`}>

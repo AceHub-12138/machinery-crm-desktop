@@ -158,6 +158,20 @@ test("fetchAllPages 按 totalPages 翻页取全量，不被单页 100 截断", a
   assert.deepEqual(result.slice(-1), [259]);
 });
 
+test("fetchAllPages 超过 maxRows 时回调提示，不再静默截断", async () => {
+  const all = Array.from({ length: 5300 }, (_, i) => i);
+  let truncatedAt = 0;
+  const rows = await fetchAllPages(
+    (page, pageSize) => Promise.resolve({
+      items: all.slice((page - 1) * pageSize, page * pageSize),
+      pagination: { total: all.length, totalPages: Math.ceil(all.length / pageSize) },
+    }),
+    { pageSize: 100, maxRows: 5000, onTruncated: (maxRows) => { truncatedAt = maxRows; } },
+  );
+  assert.equal(rows.length, 5000);
+  assert.equal(truncatedAt, 5000);
+});
+
 test("collectPrintRows 支持平台 pagination.total 契约，不再静默截断", async () => {
   const all = Array.from({ length: 250 }, (_, i) => i);
   const result = await collectPrintRows(

@@ -153,7 +153,8 @@ export function money(value: unknown, currency = "CNY"): string {
 
 /** 大数字缩写：KPI 卡片用 */
 export function moneyShort(value: unknown): string {
-  const n = Number(value ?? 0);
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
   const abs = Math.abs(n);
   if (abs >= 1e8) return `${(n / 1e8).toFixed(2)} 亿`;
   if (abs >= 1e4) return `${(n / 1e4).toFixed(1)} 万`;
