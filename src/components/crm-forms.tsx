@@ -148,7 +148,7 @@ export function CustomerFormSheet({
   };
 
   return (
-    <Sheet title={editing ? "编辑客户" : "新建客户"} subtitle={editing ? customer!.companyName : "保存后进入客户列表"} onClose={onClose}>
+    <Sheet title={editing ? "编辑客户" : "新建客户"} subtitle={editing ? customer!.companyName : "保存后进入客户列表"} dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <FormError message={err} />}
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
@@ -325,7 +325,7 @@ export function FollowFormSheet({
   };
 
   return (
-    <Sheet title="写跟进" subtitle={customer.companyName} onClose={onClose}>
+    <Sheet title="写跟进" subtitle={customer.companyName} dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <FormError message={err} />}
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
@@ -646,6 +646,7 @@ export function ContractFormSheet({
             ? "报价明细将由平台自动写入合同，填写合同编号后即可创建"
             : "金额按明细自动汇总，与网页端口径一致"
       }
+      dismissible={!saving && !uploading}
       onClose={onClose}
     >
       {loadErr && <FormError message={`基础数据加载失败：${loadErr}`} />}
@@ -937,7 +938,7 @@ export function ContractFormSheet({
           <textarea className="input resize-none" rows={2} value={f.remark} onChange={(e) => set("remark", e.target.value)} />
         </div>
 
-        <FormActions onCancel={onClose} saving={saving} text={editing ? "保存修改" : "创建合同"} />
+        <FormActions onCancel={onClose} saving={saving || uploading} text={editing ? "保存修改" : "创建合同"} />
       </form>
     </Sheet>
   );

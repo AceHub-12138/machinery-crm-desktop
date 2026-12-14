@@ -56,6 +56,7 @@ export function Sheet({
   children,
   size = "default",
   bodyClassName = "",
+  dismissible = true,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -64,20 +65,24 @@ export function Sheet({
   /** wide/full 用于附件预览等需要大面积渲染的场景（默认 680px 宽） */
   size?: "default" | "wide" | "full";
   bodyClassName?: string;
+  /** 保存/上传中禁止 Esc 与遮罩关闭，避免关闭后重开导致重复提交 */
+  dismissible?: boolean;
 }) {
+  const canDismiss = dismissible;
   useEffect(() => {
+    if (!canDismiss) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, canDismiss]);
 
   return (
     <Overlay>
-      <div className="sheet-backdrop" onClick={onClose} />
+      <div className="sheet-backdrop" onClick={canDismiss ? onClose : undefined} />
       <div className={`sheet${size === "default" ? "" : ` sheet-${size}`}`}>
-        <div className="grabber" onClick={onClose} title="关闭" />
+        <div className="grabber" onClick={canDismiss ? onClose : undefined} title="关闭" />
         <div
           className="flex items-start justify-between gap-3 px-6 pt-2.5 pb-3 border-b"
           style={{ borderColor: "var(--color-line)" }}

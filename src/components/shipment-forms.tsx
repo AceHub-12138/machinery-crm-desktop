@@ -271,6 +271,7 @@ export function ShipmentFormSheet({
     <Sheet
       title={editing ? "编辑发货记录" : "登记发货"}
       subtitle={editing ? "合同关联不可修改，可更新物流信息与状态" : "选择合同后自动带出设备名称"}
+      dismissible={!saving && !uploading}
       onClose={onClose}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
@@ -370,7 +371,7 @@ export function ShipmentFormSheet({
           <button type="button" className="btn-ghost" onClick={onClose} disabled={saving}>
             取消
           </button>
-          <button type="submit" className="btn-brand" disabled={saving}>
+          <button type="submit" className="btn-brand" disabled={saving || Boolean(uploading)}>
             {saving ? <Spinner className="!h-4 !w-4" /> : editing ? "保存修改" : "登记发货"}
           </button>
         </div>
