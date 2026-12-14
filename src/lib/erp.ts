@@ -244,6 +244,25 @@ export function isValidVoidReason(reason: string): boolean {
   return len >= 5 && len <= 500;
 }
 
+/** 逐页拉取全量列表：平台列表接口单页上限 100，超出必须翻页，避免可用库存/盘点快照被静默截断 */
+export async function fetchAllPages<T>(
+  fetchPage: (page: number, pageSize: number) => Promise<{ items: T[]; pagination?: { total?: number; totalPages?: number } }>,
+  options: { pageSize?: number; maxRows?: number } = {},
+): Promise<T[]> {
+  const pageSize = options.pageSize ?? 100;
+  const maxRows = options.maxRows ?? 5000;
+  const first = await fetchPage(1, pageSize);
+  const items = [...first.items];
+  const total = Number(first.pagination?.total ?? items.length);
+  const totalPages = Number(first.pagination?.totalPages ?? Math.ceil(total / pageSize));
+  for (let page = 2; page <= totalPages && items.length < maxRows; page += 1) {
+    const next = await fetchPage(page, pageSize);
+    if (!next.items.length) break;
+    items.push(...next.items);
+  }
+  return items.slice(0, maxRows);
+}
+
 /** 打印数据收集：逐页拉全量，超过 maxRows 截断（与平台 collectPrintResults 一致） */
 export async function collectPrintRows<T>(
   // 平台列表接口统一返回 { items, pagination: { total } }，同时兼容直接返回 total 的旧契约

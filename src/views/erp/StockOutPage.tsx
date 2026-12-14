@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Printer, RefreshCw, Search, Trash2 } from "lucide-react";
 import { api, getCachedUser } from "../../lib/api";
 import { Pill, Spinner, Empty, ErrorTip, PageHeader, Sheet, Segmented, SearchSelect, notify, showToast, Field, Dash } from "../../components/ui";
-import { ERP_STOCK_OUT_TYPE, collectPrintRows } from "../../lib/erp";
+import { ERP_STOCK_OUT_TYPE, collectPrintRows, fetchAllPages } from "../../lib/erp";
 import { date, dateTime } from "../../lib/format";
 import { ErpPrintArea, type ErpPrintContent } from "./print-sheet";
 import { ErpDocumentAttachments, PendingErpAttachments, uploadErpAttachmentFiles } from "../../components/erp-attachments";
@@ -67,8 +67,13 @@ export default function StockOutPage() {
       setInventories([]);
       return;
     }
-    api<{ items: ErpInventoryRow[] }>("/api/erp/inventory", { query: { warehouseId, pageSize: "100" } })
-      .then((data) => setInventories(data.items || []))
+    // 平台单页上限 100：必须翻页取全量，否则超过 100 种的物料会显示可用 0、无法出库
+    fetchAllPages<ErpInventoryRow>((page, pageSize) =>
+      api<{ items: ErpInventoryRow[]; pagination?: { total?: number; totalPages?: number } }>("/api/erp/inventory", {
+        query: { warehouseId, page: String(page), pageSize: String(pageSize) },
+      }),
+    )
+      .then(setInventories)
       .catch(() => setInventories([]));
   }, [warehouseId]);
 

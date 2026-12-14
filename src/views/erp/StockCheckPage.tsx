@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle, Info, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { api, getCachedUser } from "../../lib/api";
 import { Pill, Spinner, Empty, ErrorTip, PageHeader, Sheet, ConfirmDialog, Segmented, SearchSelect, notify, showToast, Field, Dash } from "../../components/ui";
-import { ERP_STOCK_CHECK_STATUS } from "../../lib/erp";
+import { ERP_STOCK_CHECK_STATUS, fetchAllPages } from "../../lib/erp";
 import { date, dateTime } from "../../lib/format";
 import type { ErpInventoryRow, ErpStockCheckItemRow, ErpStockCheckRow, ErpWarehouseRow } from "../../types";
 
@@ -66,8 +66,13 @@ export default function StockCheckPage() {
     setSnapshot([]);
     if (!wid) return;
     try {
-      const data = await api<{ items: ErpInventoryRow[] }>("/api/erp/inventory", { query: { warehouseId: wid, pageSize: "100" } });
-      setSnapshot(data.items || []);
+      // 平台单页上限 100：必须翻页取全量，否则单仓超过 100 行时盘点会漏盘且无提示
+      const items = await fetchAllPages<ErpInventoryRow>((page, pageSize) =>
+        api<{ items: ErpInventoryRow[]; pagination?: { total?: number; totalPages?: number } }>("/api/erp/inventory", {
+          query: { warehouseId: wid, page: String(page), pageSize: String(pageSize) },
+        }),
+      );
+      setSnapshot(items);
     } catch (err) {
       showToast((err as Error).message, "error");
     }

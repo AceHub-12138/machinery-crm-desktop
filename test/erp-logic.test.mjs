@@ -7,6 +7,7 @@ import {
   bomUnitStep,
   collectDescendantKeys,
   collectPrintRows,
+  fetchAllPages,
   demandRemaining,
   ERP_DELIVERY_RISK,
   ERP_DELIVERY_STATUS,
@@ -142,6 +143,19 @@ test("collectPrintRows 逐页拉全量并在 1000 条截断", async () => {
   );
   assert.equal(truncated.items.length, 1000);
   assert.equal(truncated.truncated, true);
+});
+
+test("fetchAllPages 按 totalPages 翻页取全量，不被单页 100 截断", async () => {
+  const all = Array.from({ length: 260 }, (_, i) => i);
+  const result = await fetchAllPages(
+    (page, pageSize) => Promise.resolve({
+      items: all.slice((page - 1) * pageSize, page * pageSize),
+      pagination: { total: all.length, totalPages: Math.ceil(all.length / pageSize) },
+    }),
+    { pageSize: 100 },
+  );
+  assert.equal(result.length, 260);
+  assert.deepEqual(result.slice(-1), [259]);
 });
 
 test("collectPrintRows 支持平台 pagination.total 契约，不再静默截断", async () => {
