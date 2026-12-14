@@ -447,12 +447,6 @@ export default function TasksView({ initialMode = "list", initialMonth }: { init
                 重试
               </button>
             </div>
-          ) : visibleItems.length === 0 ? (
-            <div className="rounded-2xl border border-line bg-panel p-8">
-              <p className="text-center text-sm text-dim">
-                当前视图和状态筛选下没有可见事项。
-              </p>
-            </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-[180px_minmax(0,1.15fr)_minmax(280px,0.85fr)]">
               {/* 左侧视图切换 */}
@@ -485,6 +479,15 @@ export default function TasksView({ initialMode = "list", initialMonth }: { init
                 </div>
               </aside>
 
+              {/* 视图切换固定在左侧：空数据/报错时也要能切回其他视图 */}
+              {visibleItems.length === 0 ? (
+                <div className="rounded-2xl border border-line bg-panel p-8 md:col-span-2">
+                  <p className="text-center text-sm text-dim">
+                    当前视图和状态筛选下没有可见事项。
+                  </p>
+                </div>
+              ) : (
+                <>
               {/* 中间任务列表 */}
               <section aria-label="任务列表" className="space-y-3">
                 {visibleItems.map((item) => (
@@ -517,6 +520,8 @@ export default function TasksView({ initialMode = "list", initialMonth }: { init
                   />
                 )}
               </aside>
+                </>
+              )}
             </div>
           )}
         </div>
