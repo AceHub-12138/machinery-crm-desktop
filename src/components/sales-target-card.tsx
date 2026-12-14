@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Settings2, Target, RefreshCw } from "lucide-react";
 import { api } from "../lib/api";
 import { dateTime } from "../lib/format";
@@ -216,6 +216,8 @@ export function SalesTargetCard({
           defaultMonth={month}
           defaultMetric={metric}
           defaultScope={scopeUserId}
+          initialAmount={selected?.targetAmount != null ? String(selected.targetAmount) : ""}
+          initialNote={selected?.note || ""}
           onClose={() => setDialogOpen(false)}
           onSaved={(saved) => {
             setDialogOpen(false);
@@ -240,6 +242,8 @@ function SalesTargetDialog({
   defaultMonth,
   defaultMetric,
   defaultScope,
+  initialAmount,
+  initialNote,
   onClose,
   onSaved,
 }: {
@@ -249,6 +253,8 @@ function SalesTargetDialog({
   defaultMonth: number;
   defaultMetric: SalesTargetMetric;
   defaultScope: string;
+  initialAmount?: string;
+  initialNote?: string;
   onClose: () => void;
   onSaved: (saved: { periodType: SalesTargetPeriodType; periodYear: number; periodIndex: number; metric: SalesTargetMetric; salesUserId: string | null }) => void;
 }) {
@@ -257,9 +263,21 @@ function SalesTargetDialog({
   const [month, setMonth] = useState(defaultMonth);
   const [metric, setMetric] = useState<SalesTargetMetric>(defaultMetric);
   const [scope, setScope] = useState(defaultScope);
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
+  // 回填当前范围/周期的既有目标，避免「只改金额」把原备注覆盖成 null
+  const [amount, setAmount] = useState(initialAmount ?? "");
+  const [note, setNote] = useState(initialNote ?? "");
   const [saving, setSaving] = useState(false);
+  // 切换范围/周期/指标后，原目标值不再适用，清空避免张冠李戴
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    setAmount("");
+    setNote("");
+  }, [periodType, year, month, metric, scope]);
+
   const [err, setErr] = useState("");
 
   const submit = async (e: React.FormEvent) => {
