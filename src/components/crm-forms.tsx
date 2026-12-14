@@ -610,6 +610,16 @@ export function ContractFormSheet({
       setErr("选配件有未选择产品的行，请补全或删除");
       return;
     }
+    // 数量/单价校验：负数或非数字会被平台写入合同明细，导致金额异常
+    const invalidLine = [...mainLines, ...optionals].find((line) => {
+      const quantity = Number(line.quantity);
+      const price = Number(line.contractPrice);
+      return !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price < 0;
+    });
+    if (invalidLine) {
+      setErr("明细数量必须大于 0，单价不能为负数");
+      return;
+    }
     const items = [
       ...mainLines.map((l, i) => ({
         productId: l.productId,
