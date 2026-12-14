@@ -498,7 +498,7 @@ function ContractDetail({
                   </div>
                   <div className="flex items-center gap-2 min-w-0">
                     {p.remark && <div className="text-xs text-faint truncate max-w-[200px]">{p.remark}</div>}
-                    {p.status !== "VOIDED" && c.canEdit !== false && (
+                    {p.status !== "VOIDED" && canEdit && (
                       <>
                         <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => onEditPayment(c, p)}>
                           编辑
