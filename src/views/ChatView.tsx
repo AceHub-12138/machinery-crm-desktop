@@ -231,6 +231,8 @@ export default function ChatView() {
   const [isDragging, setIsDragging] = useState(false);
   const reqIdRef = useRef<string | null>(null);
   const convIdRef = useRef<string | null>(null);
+  // 会话切换序号：慢响应不得覆盖后选的会话
+  const historySeqRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const streamingMsgRef = useRef<string | null>(null);
   /**
@@ -327,10 +329,12 @@ export default function ChatView() {
 
   const openConversation = async (id: string) => {
     if (streaming) return;
+    const seq = ++historySeqRef.current;
     setConvId(id);
     convIdRef.current = id;
     try {
       const res = await api<{ conversation: unknown; messages: HistoryMessage[] }>(`/api/agent/conversations/${id}`);
+      if (seq !== historySeqRef.current) return;
       setMessages(
         (res.messages || [])
           .filter((m) => m.role === "user" || m.role === "assistant")
@@ -351,6 +355,7 @@ export default function ChatView() {
           })),
       );
     } catch (err) {
+      if (seq !== historySeqRef.current) return;
       setMessages([{ id: newId(), role: "assistant", content: `对话加载失败：${(err as Error).message}`, error: true }]);
     }
   };
@@ -375,6 +380,7 @@ export default function ChatView() {
 
   const startNew = () => {
     if (streaming) return;
+    historySeqRef.current += 1;
     setConvId(null);
     convIdRef.current = null;
     setMessages([]);
@@ -400,16 +406,27 @@ export default function ChatView() {
     const reqId = newId();
     reqIdRef.current = reqId;
     pendingErrorRef.current = null;
-    await window.dachuan.chatStart({
-      reqId,
-      baseUrl: getServerUrl(),
-      body: {
-        message: content,
-        conversationId: convIdRef.current || undefined,
-        thinkingTier: tier,
-        ...(sentAttachments.length > 0 ? { attachments: sentAttachments } : {}),
-      },
-    });
+    try {
+      await window.dachuan.chatStart({
+        reqId,
+        baseUrl: getServerUrl(),
+        body: {
+          message: content,
+          conversationId: convIdRef.current || undefined,
+          thinkingTier: tier,
+          ...(sentAttachments.length > 0 ? { attachments: sentAttachments } : {}),
+        },
+      });
+    } catch (error) {
+      // 发送失败：撤回乐观消息并恢复输入与附件，避免长文本丢失
+      setMessages((prev) => prev.filter((m) => m.id !== userMsg.id && m.id !== assistantMsg.id));
+      streamingMsgRef.current = null;
+      reqIdRef.current = null;
+      setStreaming(false);
+      setInput(content);
+      setPendingAttachments(sentAttachments);
+      showToast(error instanceof Error ? error.message : "发送失败，请重试", "error");
+    }
   };
 
   const stop = () => {
