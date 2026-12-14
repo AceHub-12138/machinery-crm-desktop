@@ -46,6 +46,18 @@ interface TaskItem {
   };
 }
 
+const TASK_STATUS_LABELS: Record<string, string> = {
+  PENDING: "待处理",
+  APPROVED: "已通过",
+  REJECTED: "已拒绝",
+  USED: "已使用",
+  DONE: "已完成",
+  PROCESSING: "处理中",
+  CANCELLED: "已取消",
+};
+
+const PRIORITY_LABELS: Record<string, string> = { LOW: "低", NORMAL: "普通", HIGH: "高", URGENT: "紧急" };
+
 const priorityClasses: Record<TaskItem["priority"], string> = {
   LOW: "bg-panel2 text-dim",
   NORMAL: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
@@ -128,10 +140,10 @@ function TaskCard({
               <span
                 className={`rounded-full px-2 py-0.5 text-xs font-medium ${priorityClasses[item.priority]}`}
               >
-                {item.priority}
+                {PRIORITY_LABELS[item.priority] || item.priority}
               </span>
               <span className="rounded-full bg-panel2 px-2 py-0.5 text-xs text-dim">
-                {item.status}
+                {TASK_STATUS_LABELS[item.status] || item.status}
               </span>
               {isOverdue(item) && (
                 <span className="rounded-full bg-bad/10 px-2 py-0.5 text-xs font-medium text-bad">
@@ -182,12 +194,12 @@ function TaskDetail({
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
         <span className="rounded-full bg-panel2 px-2.5 py-1 text-xs text-dim">
-          {item.status}
+          {TASK_STATUS_LABELS[item.status] || item.status}
         </span>
         <span
           className={`rounded-full px-2.5 py-1 text-xs font-medium ${priorityClasses[item.priority]}`}
         >
-          {item.priority}
+          {PRIORITY_LABELS[item.priority] || item.priority}
         </span>
         {isOverdue(item) && (
           <span className="rounded-full bg-bad/10 px-2.5 py-1 text-xs font-medium text-bad">
@@ -424,7 +436,7 @@ export default function TasksView({ initialMode = "list", initialMonth }: { init
                   <option value="ALL">全部</option>
                   {statuses.map((status) => (
                     <option key={status} value={status}>
-                      {status}
+                      {TASK_STATUS_LABELS[status] || status}
                     </option>
                   ))}
                 </select>
