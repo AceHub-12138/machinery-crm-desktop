@@ -120,7 +120,7 @@ export function QuoteFormSheet({ customer, onClose, onSaved }: { customer: Custo
               <Trash2 size={13} />
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <label className="flex flex-col gap-1">
               <span className="label">{list === "main" ? "产品报价" : "选配报价"}</span>
               <input

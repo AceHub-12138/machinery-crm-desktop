@@ -18,7 +18,7 @@ import {
   money,
   date,
 } from "../lib/format";
-import { Spinner, Empty, ErrorTip, Pill, PageHeader, Sheet, Field, Dash } from "../components/ui";
+import { Spinner, Empty, ErrorTip, Pill, PageHeader, Sheet, Field, Dash, ActiveFilterChips } from "../components/ui";
 import { AfterSalesCreateSheet, AfterSalesStatusSheet, AfterSalesReceiptSheet, AfterSalesEditSheet } from "../components/aftersales-forms";
 import { AfterSalesAttachments } from "../components/erp-attachments";
 import type { AfterSalesRow } from "../types";
@@ -188,6 +188,9 @@ export default function AfterSalesView({ initialFilters, focusId }: { initialFil
           <input className="input !w-36" type="date" value={dateFrom} onChange={(e) => { setPage(1); setReminder(""); setDateFrom(e.target.value); }} placeholder="派发起始" />
           <input className="input !w-36" type="date" value={dateTo} onChange={(e) => { setPage(1); setReminder(""); setDateTo(e.target.value); }} placeholder="派发截止" />
         </div>
+        <ActiveFilterChips
+          items={reminder ? [{ label: `提醒分组：${reminder === "overdue" ? "超时未回执" : reminder === "in-progress" ? "进行中" : "已完成未闭环"}`, onClear: () => { setPage(1); setReminder(""); } }] : []}
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 pb-4">

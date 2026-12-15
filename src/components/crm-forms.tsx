@@ -151,7 +151,7 @@ export function CustomerFormSheet({
     <Sheet title={editing ? "编辑客户" : "新建客户"} subtitle={editing ? customer!.companyName : "保存后进入客户列表"} dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <FormError message={err} />}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 col-span-2">
             <span className="label">公司名称 *</span>
             <input className="input" value={f.companyName} onChange={(e) => set("companyName", e.target.value)} placeholder="客户公司全称" autoFocus />
@@ -328,7 +328,7 @@ export function FollowFormSheet({
     <Sheet title="写跟进" subtitle={customer.companyName} dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <FormError message={err} />}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <span className="label">跟进方式</span>
             <select className="input" value={f.followType} onChange={(e) => set("followType", e.target.value)}>
@@ -709,7 +709,7 @@ export function ContractFormSheet({
       {loadErr && <FormError message={`基础数据加载失败：${loadErr}`} />}
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <FormError message={err} />}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 col-span-2">
             <span className="label">客户 *</span>
             <SearchSelect
@@ -1080,7 +1080,7 @@ export function PaymentFormSheet({
             未收 <span className="mono text-warn">{moneyFull(unpaid, contract.currency)}</span>
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <span className="label">回款金额 *</span>
             <input

@@ -3,7 +3,7 @@ import { Search, RefreshCw, Plus, PenLine, CircleDollarSign, Unlock, Trash2, Pap
 import { formatMoney, sumByCurrency } from "../lib/currency";
 import { api } from "../lib/api";
 import { PAYMENT_STATUS, CONTRACT_STATUS, SHIPMENT_STATUS, PROVINCE_OPTIONS, label, pillTone, money, date } from "../lib/format";
-import { Spinner, Empty, ErrorTip, Pill, Sheet, Field, Dash, PageHeader, Segmented, showToast, ConfirmDialog } from "../components/ui";
+import { Spinner, Empty, ErrorTip, Pill, Sheet, Field, Dash, PageHeader, Segmented, showToast, ConfirmDialog, ActiveFilterChips } from "../components/ui";
 import { AttachmentLink } from "../components/attachment-preview";
 import { ContractFormSheet, PaymentFormSheet } from "../components/crm-forms";
 import { attachmentName } from "../lib/attachments";
@@ -29,6 +29,16 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
   // 合同状态 / 省份筛选：与平台 ContractsPage 同名 query 参数（contractStatus、province）
   const [contractStatus, setContractStatus] = useState(initialFilters?.contractStatus || "");
   const [province, setProvince] = useState(initialFilters?.province || "");
+  // KPI 跳转带入的隐藏条件：界面原本没有对应控件，列表变少却不知原因也清不掉
+  const [salesUserId, setSalesUserId] = useState(initialFilters?.salesUserId || "");
+  const [kpiSalesUserId, setKpiSalesUserId] = useState(initialFilters?.kpiSalesUserId || "");
+  const [region, setRegion] = useState(initialFilters?.region || "");
+  const [businessLine, setBusinessLine] = useState(initialFilters?.businessLine || "");
+  const [createdStart, setCreatedStart] = useState(initialFilters?.createdStart || "");
+  const [createdEnd, setCreatedEnd] = useState(initialFilters?.createdEnd || "");
+  const [signedStart, setSignedStart] = useState(initialFilters?.signedStart || "");
+  const [signedEnd, setSignedEnd] = useState(initialFilters?.signedEnd || "");
+  const [overdueShipment, setOverdueShipment] = useState(initialFilters?.overdueShipment || "");
   const [rows, setRows] = useState<ContractRow[] | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -50,11 +60,11 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
       const res = await api<ContractRow[]>("/api/contracts", {
         query: {
           search, tab: tab === "all" ? "" : tab,
-          salesUserId: initialFilters?.salesUserId, kpiSalesUserId: initialFilters?.kpiSalesUserId,
-          region: initialFilters?.region, province, businessLine: initialFilters?.businessLine,
-          contractStatus, createdStart: initialFilters?.createdStart,
-          createdEnd: initialFilters?.createdEnd, signedStart: initialFilters?.signedStart,
-          signedEnd: initialFilters?.signedEnd, overdueShipment: initialFilters?.overdueShipment,
+          salesUserId: salesUserId || undefined, kpiSalesUserId: kpiSalesUserId || undefined,
+          region: region || undefined, province, businessLine: businessLine || undefined,
+          contractStatus, createdStart: createdStart || undefined,
+          createdEnd: createdEnd || undefined, signedStart: signedStart || undefined,
+          signedEnd: signedEnd || undefined, overdueShipment: overdueShipment || undefined,
         },
       });
       if (requestId !== loadRequestRef.current) return;
@@ -64,7 +74,7 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
     } finally {
       if (requestId === loadRequestRef.current) setLoading(false);
     }
-  }, [search, tab, contractStatus, province, initialFilters]);
+  }, [search, tab, contractStatus, province, salesUserId, kpiSalesUserId, region, businessLine, createdStart, createdEnd, signedStart, signedEnd, overdueShipment]);
 
   useEffect(() => {
     load();
@@ -84,6 +94,19 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
   // 所以这里必须把已收/未收合计露出来，点进来才能对上数。
   const groupedTotal = (field: "amount" | "paidAmount" | "unpaidAmount") => sumByCurrency(rows || [], field).map(row => formatMoney(row.amount, row.currency)).join(" + ") || formatMoney(0);
 
+
+  const hiddenFilters: { label: string; onClear: () => void }[] = [];
+  if (kpiSalesUserId) hiddenFilters.push({ label: "业务员：KPI 联动", onClear: () => setKpiSalesUserId("") });
+  if (salesUserId) hiddenFilters.push({ label: "业务员：指定", onClear: () => setSalesUserId("") });
+  if (region) hiddenFilters.push({ label: `区域：${region}`, onClear: () => setRegion("") });
+  if (businessLine) hiddenFilters.push({ label: `业务线：${businessLine}`, onClear: () => setBusinessLine("") });
+  if (createdStart || createdEnd) hiddenFilters.push({ label: `创建日期：${createdStart || "不限"} ~ ${createdEnd || "不限"}`, onClear: () => { setCreatedStart(""); setCreatedEnd(""); } });
+  if (signedStart || signedEnd) hiddenFilters.push({ label: `签订日期：${signedStart || "不限"} ~ ${signedEnd || "不限"}`, onClear: () => { setSignedStart(""); setSignedEnd(""); } });
+  if (overdueShipment) hiddenFilters.push({ label: "仅逾期未发货", onClear: () => setOverdueShipment("") });
+  const clearHiddenFilters = () => {
+    setKpiSalesUserId(""); setSalesUserId(""); setRegion(""); setBusinessLine("");
+    setCreatedStart(""); setCreatedEnd(""); setSignedStart(""); setSignedEnd(""); setOverdueShipment("");
+  };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -125,11 +148,12 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
             {loading ? <Spinner className="!w-4 !h-4" /> : <RefreshCw size={15} />}
           </button>
         </PageHeader>
+        <ActiveFilterChips items={hiddenFilters} onClearAll={clearHiddenFilters} />
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 pb-4">
-        <div className="panel overflow-hidden max-w-[1400px]">
-          <table className="w-full border-collapse">
+        <div className="panel overflow-x-auto max-w-[1400px]">
+          <table className="w-full border-collapse" style={{ minWidth: "900px" }}>
             <thead className="sticky top-0 bg-panel z-10">
               <tr>
                 <th className="th">合同号</th>
@@ -146,7 +170,9 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
               {rows?.map((c) => (
                 <tr key={c.id} className="row-hover" onClick={() => setActive(c)}>
                   <td className="td mono text-xs text-dim">{c.contractNo}</td>
-                  <td className="td font-medium">{c.customer?.companyName || "—"}</td>
+                  <td className="td font-medium">
+                    <div className="max-w-[200px] truncate" title={c.customer?.companyName || ""}>{c.customer?.companyName || "—"}</div>
+                  </td>
                   <td className="td text-dim">
                     <div className="max-w-[220px] truncate">{c.equipmentName || c.equipmentModel || "—"}</div>
                   </td>

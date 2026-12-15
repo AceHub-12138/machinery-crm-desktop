@@ -255,6 +255,33 @@ export function Dash() {
  * 根节点与右侧工具栏都允许 flex-wrap：窗口变窄时工具栏整体掉到下一行，
  * 而不是把标题/副标题挤压成单字竖排（合同管理页头在 ~1200px 宽度踩过这个坑）。
  */
+/** 隐藏筛选条件标签：KPI/提醒跳转带入但筛选栏没有控件的条件，必须可见且可逐项清除 */
+export function ActiveFilterChips({
+  items,
+  onClearAll,
+}: {
+  items: { label: string; onClear: () => void }[];
+  onClearAll?: () => void;
+}) {
+  if (!items.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-faint">当前附加筛选：</span>
+      {items.map((item) => (
+        <span key={item.label} className="inline-flex items-center gap-1 rounded-full border border-line bg-panel2 px-2 py-1 text-dim">
+          {item.label}
+          <button type="button" className="ml-0.5 text-faint hover:text-bad" title="清除该条件" onClick={item.onClear}>×</button>
+        </span>
+      ))}
+      {onClearAll && (
+        <button type="button" className="text-brandhi hover:underline" onClick={onClearAll}>
+          清除全部
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function PageHeader({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">

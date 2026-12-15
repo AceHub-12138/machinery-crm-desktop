@@ -277,7 +277,7 @@ export function ShipmentFormSheet({
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{err}</div>}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
           {editing ? (
             <div className="flex flex-col gap-1.5 col-span-2">
               <span className="label">关联合同</span>

@@ -90,7 +90,7 @@ export function AfterSalesCreateSheet({ onClose, onSaved }: { onClose: () => voi
     <Sheet title="新建售后工单" subtitle="派发后可通过状态流转推进工单，完成后提交回执" dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{err}</div>}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 col-span-2">
             <span className="label">关联合同 *</span>
             <div className="flex gap-2">
@@ -230,7 +230,7 @@ export function AfterSalesEditSheet({ order, onClose, onSaved }: { order: AfterS
     <Sheet title="编辑工单" subtitle={`${order.orderNo} · 仅待派发 / 已派发可编辑`} dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{err}</div>}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <span className="label">工单类型 *</span>
             <select className="input" value={f.orderType} onChange={(e) => {
@@ -408,7 +408,7 @@ export function AfterSalesReceiptSheet({ order, onClose, onSaved }: { order: Aft
     <Sheet title="提交服务回执" subtitle="仅处理中工单可提交回执，提交后自动流转到【已完成】" dismissible={!saving} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{err}</div>}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <span className="label">完成日期 *</span>
             <input className="input" type="date" value={f.completedDate} onChange={(e) => set("completedDate", e.target.value)} />

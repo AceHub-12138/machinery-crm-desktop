@@ -177,7 +177,7 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
               <button
                 type="button"
                 className="btn-ghost !px-3 !py-1.5 text-xs"
-                onClick={() => navigate("/customers")}
+                onClick={() => navigate("/customers?followUp=due")}
               >
                 去客户列表查看全部
               </button>
@@ -186,10 +186,17 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
 
           {/* 今日待跟进列表 */}
           <section id={GROUP_IDS.today} className={`space-y-3 scroll-mt-4 ${group === "today" ? "rounded-2xl ring-2 ring-brand/40 p-1" : ""}`}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-ink">
                 今日待跟进 ({todayCount})
               </h2>
+              <button
+                type="button"
+                className="text-sm text-brandhi hover:underline"
+                onClick={() => navigate(`/customers?followUp=today`)}
+              >
+                在客户列表查看全部 →
+              </button>
             </div>
             {todayList.length === 0 ? (
               <div className="rounded-2xl border border-line bg-panel p-8 text-center">
@@ -226,10 +233,17 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
 
           {/* 7 天内到期 */}
           <section id={GROUP_IDS.upcoming} className={`space-y-3 scroll-mt-4 ${group === "upcoming" ? "rounded-2xl ring-2 ring-brand/40 p-1" : ""}`}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-ink">
                 7 天内到期 ({upcomingCount})
               </h2>
+              <button
+                type="button"
+                className="text-sm text-brandhi hover:underline"
+                onClick={() => navigate(`/customers?followUp=upcoming`)}
+              >
+                在客户列表查看全部 →
+              </button>
             </div>
             {upcomingList.length === 0 ? (
               <div className="rounded-2xl border border-line bg-panel p-8 text-center">
@@ -266,10 +280,17 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
 
           {/* 逾期未跟进列表 */}
           <section id={GROUP_IDS.overdue} className={`space-y-3 scroll-mt-4 ${group === "overdue" ? "rounded-2xl ring-2 ring-bad/40 p-1" : ""}`}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-ink">
                 逾期未跟进 ({overdueCount})
               </h2>
+              <button
+                type="button"
+                className="text-sm text-brandhi hover:underline"
+                onClick={() => navigate(`/customers?followUp=overdue`)}
+              >
+                在客户列表查看全部 →
+              </button>
             </div>
             {overdueList.length === 0 ? (
               <div className="rounded-2xl border border-line bg-panel p-8 text-center">

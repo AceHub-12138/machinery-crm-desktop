@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Search, RefreshCw, Plus, Pencil, ChevronDown } from "lucide-react";
 import { api, getCachedUser } from "../lib/api";
 import { SHIPMENT_STATUS, PROVINCE_OPTIONS, label, pillTone, date } from "../lib/format";
-import { Spinner, Empty, ErrorTip, Pill, PageHeader, Dash } from "../components/ui";
+import { Spinner, Empty, ErrorTip, Pill, PageHeader, Dash, ActiveFilterChips } from "../components/ui";
 import { ShipmentFormSheet, openShipmentAttachment, type ShipmentLike } from "../components/shipment-forms";
 import { ShipmentDetailPanel } from "../components/shipment-detail";
 import { navigate } from "../lib/navigation";
@@ -30,6 +30,13 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
   const [dateStart, setDateStart] = useState(initialFilters?.dateStart || "");
   const [dateEnd, setDateEnd] = useState(initialFilters?.dateEnd || "");
   const [salesUsers, setSalesUsers] = useState<{ id: string; name: string }[]>([]);
+  // 跳转带入的隐藏条件（合同/客户/区域/业务线/创建人/KPI 业务员）
+  const [contractId, setContractId] = useState(initialFilters?.contractId || "");
+  const [customerId, setCustomerId] = useState(initialFilters?.customerId || "");
+  const [region, setRegion] = useState(initialFilters?.region || "");
+  const [businessLine, setBusinessLine] = useState(initialFilters?.businessLine || "");
+  const [createdById, setCreatedById] = useState(initialFilters?.createdById || "");
+  const [kpiSalesUserId, setKpiSalesUserId] = useState(initialFilters?.kpiSalesUserId || "");
   const [rows, setRows] = useState<ShipmentLike[] | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -52,12 +59,12 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
           salesUserId: salesUserId || undefined,
           dateStart: dateStart || undefined,
           dateEnd: dateEnd || undefined,
-          contractId: initialFilters?.contractId,
-          customerId: initialFilters?.customerId,
-          region: initialFilters?.region,
-          businessLine: initialFilters?.businessLine,
-          createdById: initialFilters?.createdById,
-          kpiSalesUserId: initialFilters?.kpiSalesUserId,
+          contractId: contractId || undefined,
+          customerId: customerId || undefined,
+          region: region || undefined,
+          businessLine: businessLine || undefined,
+          createdById: createdById || undefined,
+          kpiSalesUserId: kpiSalesUserId || undefined,
         },
       });
       if (requestId !== loadRequestRef.current) return;
@@ -67,7 +74,7 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
     } finally {
       if (requestId === loadRequestRef.current) setLoading(false);
     }
-  }, [search, status, contractStatus, province, salesUserId, dateStart, dateEnd, initialFilters]);
+  }, [search, status, contractStatus, province, salesUserId, dateStart, dateEnd, contractId, customerId, region, businessLine, createdById, kpiSalesUserId]);
 
   useEffect(() => {
     load();
@@ -138,6 +145,17 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
           <input className="input !w-36" type="date" value={dateStart} onChange={(e) => setDateStart(e.target.value)} placeholder="起始日期" />
           <input className="input !w-36" type="date" value={dateEnd} onChange={(e) => setDateEnd(e.target.value)} placeholder="截止日期" />
         </div>
+        <ActiveFilterChips
+          items={[
+            ...(contractId ? [{ label: "指定合同", onClear: () => setContractId("") }] : []),
+            ...(customerId ? [{ label: "指定客户", onClear: () => setCustomerId("") }] : []),
+            ...(region ? [{ label: `区域：${region}`, onClear: () => setRegion("") }] : []),
+            ...(businessLine ? [{ label: `业务线：${businessLine}`, onClear: () => setBusinessLine("") }] : []),
+            ...(createdById ? [{ label: "指定创建人", onClear: () => setCreatedById("") }] : []),
+            ...(kpiSalesUserId ? [{ label: "业务员：KPI 联动", onClear: () => setKpiSalesUserId("") }] : []),
+          ]}
+          onClearAll={() => { setContractId(""); setCustomerId(""); setRegion(""); setBusinessLine(""); setCreatedById(""); setKpiSalesUserId(""); }}
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 pb-4">

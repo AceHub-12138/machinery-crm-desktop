@@ -31,6 +31,15 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
   const [level, setLevel] = useState(initialFilters?.level || "");
   const [province, setProvince] = useState(initialFilters?.province || "");
   const [assignedUserId, setAssignedUserId] = useState(initialFilters?.assignedUserId || "");
+  const [followUp, setFollowUp] = useState(initialFilters?.followUp || "");
+  // KPI 跳转带入但筛选栏没有对应控件的隐藏条件：必须可见且可清除，否则列表变少不知原因
+  const [region, setRegion] = useState(initialFilters?.region || "");
+  const [city, setCity] = useState(initialFilters?.city || "");
+  const [tag, setTag] = useState(initialFilters?.tag || "");
+  const [businessLine, setBusinessLine] = useState(initialFilters?.businessLine || "");
+  const [kpiSalesUserId, setKpiSalesUserId] = useState(initialFilters?.kpiSalesUserId || "");
+  const [createdStart, setCreatedStart] = useState(initialFilters?.createdStart || "");
+  const [createdEnd, setCreatedEnd] = useState(initialFilters?.createdEnd || "");
   const [salesUsers, setSalesUsers] = useState<{ id: string; name: string }[]>([]);
   const user = getCachedUser();
   const [page, setPage] = useState(1);
@@ -56,9 +65,10 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
         { query: {
           page: String(page), pageSize: "30", search, status, level,
           province: province || undefined, assignedUserId: assignedUserId || undefined,
-          region: initialFilters?.region, city: initialFilters?.city, tag: initialFilters?.tag,
-          businessLine: initialFilters?.businessLine, kpiSalesUserId: initialFilters?.kpiSalesUserId,
-          createdStart: initialFilters?.createdStart, createdEnd: initialFilters?.createdEnd,
+          followUp: followUp || undefined,
+          region: region || undefined, city: city || undefined, tag: tag || undefined,
+          businessLine: businessLine || undefined, kpiSalesUserId: kpiSalesUserId || undefined,
+          createdStart: createdStart || undefined, createdEnd: createdEnd || undefined,
         } },
       );
       if (requestId !== loadRequestRef.current) return;
@@ -69,7 +79,7 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
     } finally {
       if (requestId === loadRequestRef.current) setLoading(false);
     }
-  }, [page, search, status, level, province, assignedUserId, initialFilters]);
+  }, [page, search, status, level, province, assignedUserId, followUp, region, city, tag, businessLine, kpiSalesUserId, createdStart, createdEnd]);
 
   useEffect(() => {
     load();
@@ -105,6 +115,23 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
       .then((rows) => setSalesUsers(Array.isArray(rows) ? rows : []))
       .catch(() => setSalesUsers([]));
   }, []);
+
+  // 隐藏筛选条件（KPI 跳转带入）：展示为可清除的标签，清掉后立即重新查询
+  const hiddenFilters: { label: string; onClear: () => void }[] = [];
+  if (kpiSalesUserId) {
+    const name = salesUsers.find((u) => u.id === kpiSalesUserId)?.name;
+    hiddenFilters.push({ label: `业务员：${name || "指定业务员"}`, onClear: () => { setPage(1); setKpiSalesUserId(""); } });
+  }
+  if (region) hiddenFilters.push({ label: `区域：${region}`, onClear: () => { setPage(1); setRegion(""); } });
+  if (city) hiddenFilters.push({ label: `城市：${city}`, onClear: () => { setPage(1); setCity(""); } });
+  if (tag) hiddenFilters.push({ label: `标签：${tag}`, onClear: () => { setPage(1); setTag(""); } });
+  if (businessLine) hiddenFilters.push({ label: `业务线：${businessLine}`, onClear: () => { setPage(1); setBusinessLine(""); } });
+  if (createdStart || createdEnd) {
+    hiddenFilters.push({
+      label: `创建日期：${createdStart || "不限"} ~ ${createdEnd || "不限"}`,
+      onClear: () => { setPage(1); setCreatedStart(""); setCreatedEnd(""); },
+    });
+  }
 
   const onSearchChange = (v: string) => {
     clearTimeout(debounce.current);
@@ -161,7 +188,32 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
               <option key={u.id} value={u.id}>{u.name}</option>
             ))}
           </select>
+          <select className="input !w-auto min-w-[120px]" value={followUp} onChange={(e) => { setPage(1); setFollowUp(e.target.value); }} aria-label="跟进提醒筛选">
+            <option value="">全部跟进状态</option>
+            <option value="today">今日待跟进</option>
+            <option value="upcoming">7 天内到期</option>
+            <option value="overdue">逾期未跟进</option>
+            <option value="due">全部待跟进</option>
+          </select>
         </div>
+        {hiddenFilters.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-faint">当前附加筛选：</span>
+            {hiddenFilters.map((item) => (
+              <span key={item.label} className="inline-flex items-center gap-1 rounded-full border border-line bg-panel2 px-2 py-1 text-dim">
+                {item.label}
+                <button type="button" className="ml-0.5 text-faint hover:text-bad" title="清除该条件" onClick={item.onClear}>×</button>
+              </span>
+            ))}
+            <button
+              type="button"
+              className="text-brandhi hover:underline"
+              onClick={() => { setPage(1); setKpiSalesUserId(""); setRegion(""); setCity(""); setTag(""); setBusinessLine(""); setCreatedStart(""); setCreatedEnd(""); }}
+            >
+              清除全部
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 pb-4">

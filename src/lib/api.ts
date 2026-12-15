@@ -14,6 +14,12 @@ export class ApiError extends Error {
 
 export const SERVER_KEY = "dc.server";
 export const USER_KEY = "dc.user";
+/** 预览身份单独存一个 key：--dc-preview 打开后不能把真实账号缓存覆盖成「预览模式」 */
+export const PREVIEW_USER_KEY = "dc.preview.user";
+
+export function activeUserKey(isPreviewMode: boolean): string {
+  return isPreviewMode ? PREVIEW_USER_KEY : USER_KEY;
+}
 
 /** 平台线上地址（默认服务器，登录页不再让用户填写） */
 export const DEFAULT_SERVER = "https://dachuan.pro";
@@ -28,7 +34,7 @@ export function setServerUrl(url: string) {
 
 export function getCachedUser(): SessionUser | null {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = localStorage.getItem(activeUserKey(previewMode));
     return raw ? (JSON.parse(raw) as SessionUser) : null;
   } catch {
     return null;
@@ -36,8 +42,9 @@ export function getCachedUser(): SessionUser | null {
 }
 
 export function cacheUser(user: SessionUser | null) {
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-  else localStorage.removeItem(USER_KEY);
+  const key = activeUserKey(previewMode);
+  if (user) localStorage.setItem(key, JSON.stringify(user));
+  else localStorage.removeItem(key);
 }
 
 function cleanQuery(query?: Record<string, string | undefined>) {
@@ -144,9 +151,9 @@ const PREVIEW_DASHBOARD = {
 };
 
 const PREVIEW_CUSTOMERS = [
-  { id: "preview-c1", companyName: "济南德鑫机械有限公司", contactName: "王总", phone: "13800000001", province: "山东省", city: "济南市", customerLevel: "A", status: "NEGOTIATING", createdAt: "2026-08-12T09:00:00+08:00" },
-  { id: "preview-c2", companyName: "常州弘精密制造有限公司", contactName: "李经理", phone: "13800000002", province: "江苏省", city: "常州市", customerLevel: "B", status: "QUOTED", createdAt: "2026-08-20T09:00:00+08:00" },
-  { id: "preview-c3", companyName: "东莞恒泰五金制品厂", contactName: "陈厂主", phone: "13800000003", province: "广东省", city: "东莞市", customerLevel: "B", status: "NEW_LEAD", createdAt: "2026-09-01T09:00:00+08:00" },
+  { id: "preview-c1", companyName: "济南德鑫机械有限公司", contactName: "王总", phone: "13800000001", province: "山东省", city: "济南市", customerLevel: "A", status: "NEGOTIATING", createdAt: "2026-08-12T09:00:00+08:00", nextFollowDate: new Date(Date.now() + 86400000).toISOString(), assignedUser: { id: "preview-u1", name: "张三" } },
+  { id: "preview-c2", companyName: "常州弘精密制造有限公司", contactName: "李经理", phone: "13800000002", province: "江苏省", city: "常州市", customerLevel: "B", status: "QUOTED", createdAt: "2026-08-20T09:00:00+08:00", nextFollowDate: new Date(Date.now() - 86400000).toISOString(), assignedUser: { id: "preview-u2", name: "李四" } },
+  { id: "preview-c3", companyName: "东莞恒泰五金制品厂", contactName: "陈厂主", phone: "13800000003", province: "广东省", city: "东莞市", customerLevel: "B", status: "NEW_LEAD", createdAt: "2026-09-01T09:00:00+08:00", nextFollowDate: new Date(Date.now() + 3 * 86400000).toISOString(), assignedUser: { id: "preview-u3", name: "王五" } },
 ];
 
 const PREVIEW_PRODUCTS = [
@@ -812,17 +819,96 @@ function previewErpBomDetail(path: string) {
   return PREVIEW_ERP_BOMS.items.find((bom) => bom.id === id) || PREVIEW_ERP_BOMS.items[0];
 }
 
+function previewPaginate<T>(items: T[], params: URLSearchParams, defaultSize = 30) {
+  const page = Math.max(1, Number(params.get("page")) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number(params.get("pageSize")) || defaultSize));
+  const start = (page - 1) * pageSize;
+  return {
+    items: items.slice(start, start + pageSize),
+    pagination: { page, pageSize, total: items.length, totalPages: Math.max(1, Math.ceil(items.length / pageSize)) },
+  };
+}
+
+function previewContractList() {
+  return Object.values(PREVIEW_SHIPMENT_CONTRACTS).map((contract: any) => {
+    const paid = Number(contract.paidAmount || 0);
+    const amount = Number(contract.amount || 0);
+    return {
+      ...contract,
+      signedDate: contract.signedDate || "2026-09-01",
+      createdAt: contract.createdAt || `${contract.signedDate || "2026-09-01"}T09:00:00+08:00`,
+      paidAmount: paid,
+      unpaidAmount: contract.unpaidAmount ?? Math.max(0, amount - paid),
+      paymentStatus: contract.paymentStatus || (paid <= 0 ? "UNPAID" : paid >= amount ? "PAID" : "PARTIAL_PAID"),
+      isLocked: contract.isLocked ?? false,
+      canEdit: contract.canEdit ?? true,
+    };
+  });
+}
+
+/**
+ * 预览读取：按真实接口形状返回，并执行与平台一致的查询过滤/分页。
+ * 未知路径必须报错——过去统一返回 {} 会让「字段缺失/筛选失效/分页错误」在预览里全部被掩盖。
+ */
 function previewFixture(path: string): unknown {
-  if (path.startsWith("/api/dashboard")) return PREVIEW_DASHBOARD;
-  if (path.startsWith("/api/crm/sales-targets")) return PREVIEW_SALES_TARGETS;
-  if (path.startsWith("/api/customer-quotes/") && path.endsWith("/contract")) return previewQuoteLink(path);
-  if (path.includes("/quotes")) return PREVIEW_QUOTES;
-  if (path.startsWith("/api/customers")) return { customers: PREVIEW_CUSTOMERS, pagination: { page: 1, pageSize: 30, total: PREVIEW_CUSTOMERS.length, totalPages: 1 } };
-  if (path.startsWith("/api/users/active")) return PREVIEW_USERS;
-  if (path.startsWith("/api/users")) return PREVIEW_USERS;
-  if (path.startsWith("/api/system/tasks/monthly")) return { month: new Date().toISOString().slice(0, 7), items: PREVIEW_TASKS.map((task) => ({ ...task, dateField: task.dueAt ? "dueAt" : "createdAt" })) };
-  if (path.startsWith("/api/system/tasks")) return { items: PREVIEW_TASKS };
-  if (path.startsWith("/api/system/health")) return {
+  const url = new URL(path, "https://preview.invalid");
+  const pathname = url.pathname;
+  const params = url.searchParams;
+  const search = (params.get("search") || "").trim().toLowerCase();
+  const paginate = <T>(items: T[], defaultSize = 30) => previewPaginate(items, params, defaultSize);
+
+  if (pathname.startsWith("/api/dashboard")) return PREVIEW_DASHBOARD;
+  if (pathname.startsWith("/api/crm/sales-targets")) return PREVIEW_SALES_TARGETS;
+  if (pathname.startsWith("/api/customer-quotes/") && pathname.endsWith("/contract")) return previewQuoteLink(pathname);
+  if (pathname.startsWith("/api/customers/") && pathname.endsWith("/quotes")) {
+    const customerId = pathname.split("/")[3];
+    return PREVIEW_QUOTES.filter((quote) => quote.customerId === customerId);
+  }
+  if (pathname.startsWith("/api/customers/") && pathname.endsWith("/contracts")) {
+    const customerId = pathname.split("/")[3];
+    return previewContractList().filter((contract: any) => contract.customer?.id === customerId);
+  }
+  if (pathname.startsWith("/api/customers/")) {
+    const customerId = pathname.split("/")[3];
+    const customer = PREVIEW_CUSTOMERS.find((row) => row.id === customerId);
+    if (!customer) throw new ApiError(`预览模式未找到该客户：${customerId}`, 404);
+    return {
+      ...customer,
+      contracts: previewContractList().filter((contract: any) => contract.customer?.id === customerId),
+    };
+  }
+  if (pathname.startsWith("/api/customers")) {
+    let rows = [...PREVIEW_CUSTOMERS];
+    if (search) rows = rows.filter((row) => [row.companyName, row.contactName, row.phone].some((value) => String(value || "").toLowerCase().includes(search)));
+    const status = params.get("status");
+    if (status) rows = rows.filter((row) => row.status === status);
+    const level = params.get("level");
+    if (level) rows = rows.filter((row) => row.customerLevel === level);
+    const province = params.get("province");
+    if (province) rows = rows.filter((row) => row.province === province);
+    const followUp = params.get("followUp");
+    if (followUp) {
+      const now = new Date();
+      const startOfToday = new Date(now); startOfToday.setHours(0, 0, 0, 0);
+      const startOfTomorrow = new Date(startOfToday); startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+      const windowEnd = new Date(startOfToday); windowEnd.setDate(windowEnd.getDate() + 7);
+      rows = rows.filter((row) => {
+        if (!row.nextFollowDate) return false;
+        const date = new Date(row.nextFollowDate);
+        if (followUp === "today") return date >= startOfToday && date < startOfTomorrow;
+        if (followUp === "upcoming") return date >= startOfTomorrow && date <= windowEnd;
+        if (followUp === "overdue") return date < startOfToday;
+        return date <= windowEnd;
+      });
+    }
+    const paged = paginate(rows, 30);
+    return { customers: paged.items, pagination: paged.pagination };
+  }
+  if (pathname.startsWith("/api/users/active")) return PREVIEW_USERS;
+  if (pathname.startsWith("/api/users")) return PREVIEW_USERS;
+  if (pathname.startsWith("/api/system/tasks/monthly")) return { month: new Date().toISOString().slice(0, 7), items: PREVIEW_TASKS.map((task) => ({ ...task, dateField: task.dueAt ? "dueAt" : "createdAt" })) };
+  if (pathname.startsWith("/api/system/tasks")) return { items: PREVIEW_TASKS };
+  if (pathname.startsWith("/api/system/health")) return {
     items: [
       { name: "Web 应用", status: "OK", detail: "当前请求已响应" },
       { name: "数据库", status: "OK", detail: "SELECT 1 成功" },
@@ -831,23 +917,53 @@ function previewFixture(path: string): unknown {
     generatedAt: new Date().toISOString(),
     build: { version: "preview", gitSha: "preview-sha" },
   };
-  if (path.startsWith("/api/system/settings")) return {
+  if (pathname.startsWith("/api/system/settings")) return {
     items: [
-      { id: "preview-set-1", key: "documentNumberRules", value: { PURCHASE_ORDER: { prefix: "CG", sequenceLength: 4, separator: "" }, STOCK_CHECK: { prefix: "PD", sequenceLength: 4, separator: "" }, STOCK_TRANSFER: { prefix: "DB", sequenceLength: 4, separator: "" }, STOCK_OUT: { prefix: "CK", sequenceLength: 4, separator: "" }, AFTER_SALES_ORDER: { prefix: "SH", sequenceLength: 4, separator: "" } }, updatedAt: "2026-09-09T10:00:00+08:00" },
+      { id: "preview-set-1", key: "documentNumberRules", value: { PURCHASE_ORDER: { prefix: "CG", sequenceLength: 4, separator: "" }, STOCK_CHECK: { prefix: "PD", sequenceLength: 4, separator: "" }, STOCK_TRANSFER: { prefix: "DB", sequenceLength: 4, separator: "" }, STOCK_OUT: { prefix: "CK", sequenceLength: 4, separator: "" }, AFTER_SALES_ORDER: { prefix: "Sh", sequenceLength: 4, separator: "" } }, updatedAt: "2026-09-09T10:00:00+08:00" },
       { id: "preview-set-2", key: "reminders", value: { afterSalesAlertDays: { REPAIR: 3, INSTALL: 7, MAINTAIN: 15, OTHER: 30 } }, updatedAt: "2026-09-09T10:00:00+08:00" },
       { id: "preview-set-3", key: "printInfo", value: { afterSalesPrintInfo: { companyName: "大川重工", contactAddress: "0532-88888888", footerNote: "感谢信任" } }, updatedAt: "2026-09-09T10:00:00+08:00" },
     ],
     environment: { agentGateway: false, agentAppId: false },
   };
-  if (path.startsWith("/api/contract-unlock-requests")) return PREVIEW_UNLOCK_REQUESTS;
-  if (path.startsWith("/api/contract-delete-requests")) return PREVIEW_DELETE_REQUESTS;
-  if (path.startsWith("/api/system/audit/search")) return { items: PREVIEW_OPERATION_LOGS };
-  if (path.startsWith("/api/shipments")) return PREVIEW_SHIPMENTS;
-  if (path.startsWith("/api/contracts/")) return previewContractDetail(path);
-  if (path.startsWith("/api/contracts")) return [];
-  // 登记发货的合同下拉（复用平台 /api/after-sales/contracts）：给出预览合同，
-  // 这样预览模式下也能验证「选合同自动带出设备 + 数量按待发带入 + 超量二次确认」
-  if (path.startsWith("/api/after-sales/contracts")) {
+  if (pathname.startsWith("/api/contract-unlock-requests")) return PREVIEW_UNLOCK_REQUESTS;
+  if (pathname.startsWith("/api/contract-delete-requests")) return PREVIEW_DELETE_REQUESTS;
+  if (pathname.startsWith("/api/system/audit/search")) return { items: PREVIEW_OPERATION_LOGS };
+  if (pathname.startsWith("/api/shipments")) {
+    const rows = PREVIEW_SHIPMENTS.filter((row: any) => {
+      if (params.get("contractId") && row.contractId !== params.get("contractId")) return false;
+      if (params.get("status") && row.shipmentStatus !== params.get("status")) return false;
+      if (params.get("province") && row.contract?.customer?.province !== params.get("province")) return false;
+      if (search) {
+        const haystack = `${row.equipmentName} ${row.contract?.contractNo || ""} ${row.contract?.customer?.companyName || ""}`.toLowerCase();
+        if (!haystack.includes(search)) return false;
+      }
+      return true;
+    });
+    if (params.get("page")) {
+      const paged = paginate(rows, 20);
+      return { items: paged.items, pagination: paged.pagination, total: paged.pagination.total, page: paged.pagination.page, pageSize: paged.pagination.pageSize };
+    }
+    return rows;
+  }
+  if (pathname.startsWith("/api/contracts/")) return previewContractDetail(pathname);
+  if (pathname.startsWith("/api/contracts")) {
+    let rows = previewContractList();
+    if (search) rows = rows.filter((row: any) => [row.contractNo, row.equipmentName, row.customer?.companyName].some((value) => String(value || "").toLowerCase().includes(search)));
+    const contractStatus = params.get("contractStatus");
+    if (contractStatus) rows = rows.filter((row: any) => row.contractStatus === contractStatus);
+    const province = params.get("province");
+    if (province) rows = rows.filter((row: any) => row.customer?.province === province);
+    const tab = params.get("tab");
+    const payMap: Record<string, string> = { unpaid: "UNPAID", partial: "PARTIAL_PAID", paid: "PAID" };
+    if (tab && payMap[tab]) rows = rows.filter((row: any) => row.paymentStatus === payMap[tab]);
+    if (params.get("page")) {
+      const paged = paginate(rows, 20);
+      return { items: paged.items, pagination: paged.pagination };
+    }
+    return rows;
+  }
+  // 登记发货的合同下拉（复用平台 /api/after-sales/contracts）
+  if (pathname.startsWith("/api/after-sales/contracts")) {
     return {
       items: Object.values(PREVIEW_SHIPMENT_CONTRACTS).map((c) => ({
         id: c.id,
@@ -858,43 +974,65 @@ function previewFixture(path: string): unknown {
       })),
     };
   }
-  if (path.startsWith("/api/after-sales")) return { items: [], total: 0, page: 1, pageSize: 30 };
-  if (path.startsWith("/api/products")) return PREVIEW_PRODUCTS;
-  if (path.startsWith("/api/crm/leads")) return { items: [], pagination: { page: 1, pageSize: 30, total: 0, totalPages: 1 } };
-  if (path.startsWith("/api/agent/conversations")) return { conversations: [] };
-  if (path.startsWith("/api/erp/materials/import")) return { rows: [], summary: { create: 0, update: 0, missingCode: 0, error: 0, total: 0 } };
-  if (path.startsWith("/api/erp/purchase-demands/convert")) return previewErpPoDetail("/api/erp/purchase-orders/preview-po-1");
-  if (path.startsWith("/api/erp/purchase-demands")) return PREVIEW_ERP_DEMANDS;
-  if (path.includes("/api/erp/purchase-orders/")) return previewErpPoDetail(path);
-  if (path.startsWith("/api/erp/purchase-orders")) return PREVIEW_ERP_PO_LIST;
-  if (path.startsWith("/api/erp/supplier-deliveries")) return PREVIEW_ERP_DELIVERIES;
-  if (path.startsWith("/api/erp/suppliers")) return PREVIEW_ERP_SUPPLIERS;
-  if (path.startsWith("/api/erp/dashboard")) return PREVIEW_ERP_DASHBOARD;
-  if (path.startsWith("/api/erp/procurement-config")) return { attentionDays: 7, highRiskDays: 3, urgentDays: 1 };
-  if (path.startsWith("/api/erp/material-categories")) return PREVIEW_ERP_CATEGORIES;
-  if (path.startsWith("/api/erp/materials")) return PREVIEW_ERP_MATERIALS;
-  if (path.startsWith("/api/erp/document-creators")) return PREVIEW_USERS.map((user) => ({ id: user.id, name: user.name }));
-  if (path.startsWith("/api/erp/warehouses")) return PREVIEW_ERP_WAREHOUSES;
-  if (path.startsWith("/api/erp/boms/")) return previewErpBomDetail(path);
-  if (path.startsWith("/api/erp/boms")) return PREVIEW_ERP_BOMS;
-  if (path.startsWith("/api/erp/products")) return PREVIEW_ERP_PRODUCTS;
-  if (path.startsWith("/api/erp/inventory")) {
-    const alertOnly = new URL(path, "https://preview.invalid").searchParams.get("alertOnly") === "1";
+  if (pathname.startsWith("/api/after-sales/stats")) return { summary: { weekNew: 0, inProgress: 0, overdue: 0 } };
+  if (pathname.startsWith("/api/after-sales/print-info")) return { companyName: "大川重工", contactAddress: "0532-88888888", footerNote: "感谢信任" };
+  if (pathname.startsWith("/api/after-sales/parts")) return { items: [] };
+  if (pathname.startsWith("/api/after-sales/") && pathname.split("/").filter(Boolean).length >= 3) {
+    const orderId = pathname.split("/")[3];
+    const sample = PREVIEW_AFTER_SALES_REMINDERS.inProgress[0];
+    if (!sample) throw new ApiError("预览模式暂无售后工单", 404);
+    return { ...sample, id: orderId, attachments: [] };
+  }
+  if (pathname.startsWith("/api/after-sales")) return { items: [], total: 0, page: 1, pageSize: 30 };
+  if (pathname.startsWith("/api/products")) {
+    let rows = [...PREVIEW_PRODUCTS];
+    const category = params.get("category");
+    if (category) rows = rows.filter((row) => row.category === category);
+    const productType = params.get("productType");
+    if (productType) rows = rows.filter((row) => row.productType === productType);
+    if (search) rows = rows.filter((row) => row.model.toLowerCase().includes(search));
+    return rows;
+  }
+  if (pathname.startsWith("/api/follows")) return [];
+  if (pathname.startsWith("/api/crm/leads/assignees")) return PREVIEW_USERS.map((user) => ({ id: user.id, name: user.name }));
+  if (pathname.startsWith("/api/crm/leads")) return { items: [], pagination: { page: 1, pageSize: 30, total: 0, totalPages: 1 } };
+  if (pathname.startsWith("/api/lead-hunter/tasks")) return { tasks: [], fakeSearchMode: true };
+  if (pathname.startsWith("/api/admin/agent-model-configs")) return [];
+  if (pathname.startsWith("/api/agent/conversations/")) return { conversation: { id: pathname.split("/").pop() }, messages: [] };
+  if (pathname.startsWith("/api/agent/conversations")) return { conversations: [] };
+  if (pathname.startsWith("/api/erp/materials/import")) return { rows: [], summary: { create: 0, update: 0, missingCode: 0, error: 0, total: 0 } };
+  if (pathname.startsWith("/api/erp/purchase-demands/convert")) return previewErpPoDetail("/api/erp/purchase-orders/preview-po-1");
+  if (pathname.startsWith("/api/erp/purchase-demands")) return PREVIEW_ERP_DEMANDS;
+  if (pathname.includes("/api/erp/purchase-orders/")) return previewErpPoDetail(pathname);
+  if (pathname.startsWith("/api/erp/purchase-orders")) return PREVIEW_ERP_PO_LIST;
+  if (pathname.startsWith("/api/erp/supplier-deliveries")) return PREVIEW_ERP_DELIVERIES;
+  if (pathname.startsWith("/api/erp/suppliers")) return PREVIEW_ERP_SUPPLIERS;
+  if (pathname.startsWith("/api/erp/dashboard")) return PREVIEW_ERP_DASHBOARD;
+  if (pathname.startsWith("/api/erp/procurement-config")) return { attentionDays: 7, highRiskDays: 3, urgentDays: 1 };
+  if (pathname.startsWith("/api/erp/material-categories")) return PREVIEW_ERP_CATEGORIES;
+  if (pathname.startsWith("/api/erp/materials")) return PREVIEW_ERP_MATERIALS;
+  if (pathname.startsWith("/api/erp/document-creators")) return PREVIEW_USERS.map((user) => ({ id: user.id, name: user.name }));
+  if (pathname.startsWith("/api/erp/warehouses")) return PREVIEW_ERP_WAREHOUSES;
+  if (pathname.startsWith("/api/erp/boms/")) return previewErpBomDetail(pathname);
+  if (pathname.startsWith("/api/erp/boms")) return PREVIEW_ERP_BOMS;
+  if (pathname.startsWith("/api/erp/products")) return PREVIEW_ERP_PRODUCTS;
+  if (pathname.startsWith("/api/erp/inventory")) {
+    const alertOnly = params.get("alertOnly") === "1";
     const items = alertOnly
       ? PREVIEW_ERP_INVENTORY.filter((row) => isInventoryBelowWarningThreshold(row.quantity, row.material ?? {}))
       : PREVIEW_ERP_INVENTORY;
     return { items, pagination: { page: 1, pageSize: 20, total: items.length, totalPages: 1 } };
   }
-  if (path.startsWith("/api/erp/stock-in/")) return PREVIEW_ERP_STOCK_INS[0];
-  if (path.startsWith("/api/erp/stock-in")) return { items: PREVIEW_ERP_STOCK_INS, pagination: { page: 1, pageSize: 20, total: PREVIEW_ERP_STOCK_INS.length, totalPages: 1 } };
-  if (path.startsWith("/api/erp/stock-out/")) return PREVIEW_ERP_STOCK_OUTS[0];
-  if (path.startsWith("/api/erp/stock-out")) return { items: PREVIEW_ERP_STOCK_OUTS, pagination: { page: 1, pageSize: 20, total: PREVIEW_ERP_STOCK_OUTS.length, totalPages: 1 } };
-  if (path.startsWith("/api/erp/stock-transfers")) return PREVIEW_ERP_TRANSFERS;
-  if (path.startsWith("/api/erp/stock-checks/")) return PREVIEW_ERP_CHECKS.items[0];
-  if (path.startsWith("/api/erp/stock-checks")) return PREVIEW_ERP_CHECKS;
-  if (path.startsWith("/api/erp/attachments")) return [];
-  if (path.startsWith("/api/upload/avatar")) return { avatarPath: "" };
-  return {};
+  if (pathname.startsWith("/api/erp/stock-in/")) return PREVIEW_ERP_STOCK_INS[0];
+  if (pathname.startsWith("/api/erp/stock-in")) return { items: PREVIEW_ERP_STOCK_INS, pagination: { page: 1, pageSize: 20, total: PREVIEW_ERP_STOCK_INS.length, totalPages: 1 } };
+  if (pathname.startsWith("/api/erp/stock-out/")) return PREVIEW_ERP_STOCK_OUTS[0];
+  if (pathname.startsWith("/api/erp/stock-out")) return { items: PREVIEW_ERP_STOCK_OUTS, pagination: { page: 1, pageSize: 20, total: PREVIEW_ERP_STOCK_OUTS.length, totalPages: 1 } };
+  if (pathname.startsWith("/api/erp/stock-transfers")) return PREVIEW_ERP_TRANSFERS;
+  if (pathname.startsWith("/api/erp/stock-checks/")) return PREVIEW_ERP_CHECKS.items[0];
+  if (pathname.startsWith("/api/erp/stock-checks")) return PREVIEW_ERP_CHECKS;
+  if (pathname.startsWith("/api/erp/attachments")) return [];
+  if (pathname.startsWith("/api/upload/avatar")) return { avatarPath: "" };
+  throw new ApiError(`预览模式未提供该接口数据：${pathname}`, 404);
 }
 
 /** 预览模式下模拟写接口成功（仅用于无登录验证表单交互，不产生真实数据） */
@@ -959,13 +1097,27 @@ function previewWrite(path: string): unknown {
   if (path === "/api/erp/suppliers") {
     return { id: "preview-new-supplier", name: "预览供应商", contactName: "联系人", phone: "13800000000", isActive: true };
   }
-  if (path.startsWith("/api/erp/material-categories/")) {
-    return { ok: true };
-  }
-  if (path.includes("/api/users/") || path.includes("/api/system/tasks") || path.includes("/api/shipments/") || path.includes("/api/after-sales/")) {
-    return { ok: true };
-  }
-  return { ok: true };
+  // 已知的更新/删除/动作端点：模拟成功（仅用于无登录演示交互）
+  const knownOkWrites = [
+    /^\/api\/customers\/[^/]+$/,
+    /^\/api\/contracts\/[^/]+$/,
+    /^\/api\/contracts\/[^/]+\/payments(\/[^/]+)?$/,
+    /^\/api\/shipments\/[^/]+$/,
+    /^\/api\/after-sales\/[^/]+$/,
+    /^\/api\/customer-quotes\/[^/]+(\/update-contract)?$/,
+    /^\/api\/follows$/,
+    /^\/api\/users\/[^/]+$/,
+    /^\/api\/system\/tasks/,
+    /^\/api\/crm\/sales-targets$/,
+    /^\/api\/crm\/leads(\/.*)?$/,
+    /^\/api\/lead-hunter\/tasks(\/.*)?$/,
+    /^\/api\/admin\/agent-model-configs(\/.*)?$/,
+    /^\/api\/agent\/conversations(\/.*)?$/,
+    /^\/api\/erp\//,
+  ];
+  if (knownOkWrites.some((pattern) => pattern.test(path))) return { ok: true };
+  // 未知写操作必须报错：过去无条件返回成功，会让前端「保存成功但没变化」的契约问题在预览里无法暴露
+  throw new ApiError(`预览模式不支持该操作：${path}`, 403);
 }
 
 /** 请求超时：服务器挂起时避免页面无限转圈（主进程请求无法取消，但渲染层必须给出反馈） */

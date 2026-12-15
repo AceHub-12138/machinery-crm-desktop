@@ -10,13 +10,18 @@ import logoBadge from "../assets/logo-badge.png";
 import type { ConversationRow, ChatMessageRow } from "../types";
 import type { ChatEvent, ChatAttachment } from "../lib/ipc";
 
+// 档位名称/顺序与平台 xiaochuan-input.tsx 完全一致；平台默认档位是 fast（小川快跑）
 const TIERS = [
-  { value: "fast", label: "快速" },
-  { value: "standard", label: "标准" },
-  { value: "deep", label: "深度" },
+  { value: "fast", label: "⚡ 小川快跑", hint: "不假思索，秒问秒答" },
+  { value: "standard", label: "🤔 陷入沉思", hint: "边查边想，日常首选" },
+  { value: "deep", label: "🐂 牛来！", hint: "火力全开，深度分析" },
 ] as const;
 
 type Tier = (typeof TIERS)[number]["value"];
+
+function parseTier(value: unknown): Tier | null {
+  return TIERS.some((item) => item.value === value) ? (value as Tier) : null;
+}
 
 /** 与平台 /api/upload/xiaochuan 白名单一致：图片 / PDF / CAD，单文件 20MB、每条消息 5 个 */
 const IMAGE_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
@@ -221,7 +226,7 @@ export default function ChatView() {
   const [convId, setConvId] = useState<string | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [input, setInput] = useState("");
-  const [tier, setTier] = useState<Tier>("standard");
+  const [tier, setTier] = useState<Tier>("fast");
   const [streaming, setStreaming] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
   const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
@@ -333,8 +338,11 @@ export default function ChatView() {
     setConvId(id);
     convIdRef.current = id;
     try {
-      const res = await api<{ conversation: unknown; messages: HistoryMessage[] }>(`/api/agent/conversations/${id}`);
+      const res = await api<{ conversation: { thinkingTier?: unknown } | null; messages: HistoryMessage[] }>(`/api/agent/conversations/${id}`);
       if (seq !== historySeqRef.current) return;
+      // 打开历史会话时恢复当时的档位，避免用当前档位重发却以为沿用历史设置
+      const restoredTier = parseTier(res.conversation?.thinkingTier);
+      if (restoredTier) setTier(restoredTier);
       setMessages(
         (res.messages || [])
           .filter((m) => m.role === "user" || m.role === "assistant")
@@ -715,6 +723,8 @@ export default function ChatView() {
               <button
                 key={t.value}
                 onClick={() => setTier(t.value)}
+                title={t.hint}
+                aria-pressed={tier === t.value}
                 className={`px-2.5 py-1 rounded text-xs transition-colors ${
                   tier === t.value ? "bg-brand/15 text-brandhi" : "text-faint hover:text-dim"
                 }`}
