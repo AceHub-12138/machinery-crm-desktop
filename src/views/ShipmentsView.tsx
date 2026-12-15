@@ -78,6 +78,9 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
       } else {
         setRows(res.items || []);
         setPagination(res.pagination || null);
+        if (res.pagination && res.pagination.totalPages >= 1 && page > res.pagination.totalPages) {
+          setPage(res.pagination.totalPages);
+        }
       }
     } catch (err) {
       if (requestId === loadRequestRef.current) setError((err as Error).message);

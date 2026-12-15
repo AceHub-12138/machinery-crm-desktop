@@ -69,6 +69,9 @@ export default function ContractDeleteRequestsView() {
       } else {
         setRequests(data.items || []);
         setPagination(data.pagination || null);
+        if (data.pagination && data.pagination.totalPages >= 1 && page > data.pagination.totalPages) {
+          setPage(data.pagination.totalPages);
+        }
       }
     } catch (error) {
       showToast(
