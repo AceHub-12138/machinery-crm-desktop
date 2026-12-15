@@ -140,25 +140,37 @@ export function pillTone(map: Record<string, any>, key?: string | null) {
   return map[key]?.tone ?? "text-dim bg-steel/25";
 }
 
+/** 币种符号：CNY/USD/EUR 用符号，其它币种用「代码 + 空格」前缀，不能静默丢掉币种 */
+export function currencySymbol(currency: string = "CNY"): string {
+  const code = String(currency || "CNY").toUpperCase();
+  if (code === "CNY") return "¥";
+  if (code === "USD") return "$";
+  if (code === "EUR") return "€";
+  return code ? `${code} ` : "";
+}
+
 export function money(value: unknown, currency = "CNY"): string {
   // 空值显示破折号：原实现 null 被当成 0，界面出现「未知金额 = ¥0.00」的误读
   if (value === null || value === undefined || value === "") return "—";
   const n = Number(value);
   if (!Number.isFinite(n)) return "—";
-  const symbol = currency === "CNY" ? "¥" : currency === "USD" ? "$" : currency === "EUR" ? "€" : "";
+  const symbol = currencySymbol(currency);
   const abs = Math.abs(n);
   const formatted = abs.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${n < 0 ? "-" : ""}${symbol}${formatted}`;
 }
 
-/** 大数字缩写：KPI 卡片用 */
-export function moneyShort(value: unknown): string {
+/** 大数字缩写：KPI 卡片用；缩写后同样保留币种符号 */
+export function moneyShort(value: unknown, currency: string = "CNY"): string {
   if (value === null || value === undefined || value === "") return "—";
   const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
   const abs = Math.abs(n);
-  if (abs >= 1e8) return `${(n / 1e8).toFixed(2)} 亿`;
-  if (abs >= 1e4) return `${(n / 1e4).toFixed(1)} 万`;
-  return n.toLocaleString("zh-CN");
+  const symbol = currencySymbol(currency);
+  const sign = n < 0 ? "-" : "";
+  if (abs >= 1e8) return `${sign}${symbol}${(abs / 1e8).toFixed(2)} 亿`;
+  if (abs >= 1e4) return `${sign}${symbol}${(abs / 1e4).toFixed(1)} 万`;
+  return `${sign}${symbol}${abs.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`;
 }
 
 /** 全金额（整数、千分位、币种前缀）：工作台重点卡片用；过亿自动回落缩写防溢出 */
@@ -166,9 +178,9 @@ export function moneyFull(value: unknown, currency: string = "CNY"): string {
   if (value === null || value === undefined || value === "") return "—";
   const n = Number(value);
   if (!Number.isFinite(n)) return "—";
-  if (Math.abs(n) >= 1e8) return moneyShort(n);
-  const symbol = currency === "CNY" ? "¥" : currency === "USD" ? "$" : currency === "EUR" ? "€" : "";
-  return `${symbol}${Math.round(n).toLocaleString("zh-CN")}`;
+  if (Math.abs(n) >= 1e8) return moneyShort(n, currency);
+  const symbol = currencySymbol(currency);
+  return `${n < 0 ? "-" : ""}${symbol}${Math.abs(Math.round(n)).toLocaleString("zh-CN")}`;
 }
 
 /** 本地时区 YYYY-MM-DD（日期输入框默认值用，避免 UTC 造成凌晨显示昨天） */

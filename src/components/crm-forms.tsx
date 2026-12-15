@@ -741,11 +741,22 @@ export function ContractFormSheet({
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="label">币种</span>
-            <select className="input" value={f.currency} onChange={(e) => set("currency", e.target.value)}>
+            <select
+              className="input"
+              value={f.currency}
+              disabled={Boolean(editing || fromQuote)}
+              title={editing ? "合同币种创建后不可修改" : fromQuote ? "报价转合同锁定报价币种" : undefined}
+              onChange={(e) => set("currency", e.target.value)}
+            >
               {Object.entries(CURRENCIES).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
+            {(editing || fromQuote) && (
+              <span className="text-[11px] text-faint">
+                {editing ? "合同币种创建后不可修改" : "报价转合同锁定报价币种"}
+              </span>
+            )}
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="label">签订日期</span>

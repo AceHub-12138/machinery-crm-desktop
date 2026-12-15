@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
-import { SearchSelect, Sheet, Spinner, notify } from "./ui";
+import { SearchSelect, Sheet, Spinner, notify, showToast } from "./ui";
 import { buildQuotePayload, quoteLineAmount, QUOTE_MAIN_PRICE_ERROR } from "../lib/quotes";
 import { moneyFull } from "../lib/format";
 import type { CustomerRow, ProductRow } from "../types";
@@ -20,6 +20,8 @@ export function QuoteFormSheet({ customer, onClose, onSaved }: { customer: Custo
   const [mains, setMains] = useState<QuoteLine[]>([blankLine()]);
   const [optionals, setOptionals] = useState<QuoteLine[]>([]);
   const [currency, setCurrency] = useState("CNY");
+  // 用户手动改过币种后不再自动跟随产品币种，避免覆盖明确选择
+  const [currencyTouched, setCurrencyTouched] = useState(false);
   const [remark, setRemark] = useState("");
   const [error, setError] = useState("");
   const [loadErr, setLoadErr] = useState("");
@@ -51,6 +53,15 @@ export function QuoteFormSheet({ customer, onClose, onSaved }: { customer: Custo
   const pickProduct = (list: "main" | "optional", index: number, productId: string) => {
     const pool = list === "main" ? mainProducts : optionalProducts;
     const product = pool.find((item) => item.id === productId);
+    const productCurrency = product?.currency ? String(product.currency).toUpperCase() : "";
+    if (productCurrency) {
+      if (!currencyTouched) {
+        // 首次选产品时跟随产品币种，避免把 USD 产品的价格记成 CNY 报价
+        setCurrency(productCurrency);
+      } else if (productCurrency !== currency) {
+        showToast(`该产品币种为 ${productCurrency}，与当前报价币种 ${currency} 不一致，请确认`, "info");
+      }
+    }
     update(list, index, {
       productId,
       quotedPrice: product?.factoryPrice == null ? "" : String(Number(product.factoryPrice)),
@@ -103,7 +114,7 @@ export function QuoteFormSheet({ customer, onClose, onSaved }: { customer: Custo
                 options={(list === "main" ? mainProducts : optionalProducts).map((product) => ({
                   value: product.id,
                   label: product.model,
-                  sub: product.category,
+                  sub: [product.category, product.currency].filter(Boolean).join(" · "),
                 }))}
               />
             </div>
@@ -188,7 +199,19 @@ export function QuoteFormSheet({ customer, onClose, onSaved }: { customer: Custo
 
         <label className="flex flex-col gap-1">
           <span className="label">币种</span>
-          <select className="input" value={currency} onChange={(event) => setCurrency(event.target.value)}>
+          <select
+            className="input"
+            value={currency}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (next === currency) return;
+              const hasPrices = [...mains, ...optionals].some((line) => line.quotedPrice !== "");
+              // 切换币种不自动换算数值：已填价格时必须确认，避免 USD 数字被直接当成 CNY
+              if (hasPrices && !window.confirm(`切换币种不会自动换算已填写的金额（${currency} → ${next}），确认切换？`)) return;
+              setCurrency(next);
+              setCurrencyTouched(true);
+            }}
+          >
             {["CNY", "USD", "EUR"].map((item) => (
               <option key={item} value={item}>
                 {item}
