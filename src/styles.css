@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* 深色变体跟随应用内主题（data-theme），不再跟随系统 prefers-color-scheme */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* ============================================================
    大川Pro 桌面端 · iOS 风格 · 公司橙灰双主题
    灰  #5B5C60 (R91 G92 B96)
@@ -27,8 +30,14 @@
   --font-sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
 }
 
+/* 原生控件（日期选择器/滚动条/下拉）跟随应用主题 */
+:root {
+  color-scheme: dark;
+}
+
 /* ---------- 浅色主题（覆盖 Token 即全局换肤） ---------- */
 :root[data-theme="light"] {
+  color-scheme: light;
   --color-bg: #eef0f4;
   --color-panel: #ffffff;
   --color-panel2: #f4f5f8;
