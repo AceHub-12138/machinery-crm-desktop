@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, XCircle, AlertTriangle, ExternalLink, Trash2 } from "lucide-react";
 import { api, getCachedUser } from "../lib/api";
-import { showToast } from "../components/ui";
+import { showToast, Pager } from "../components/ui";
 import { date, money } from "../lib/format";
 
 interface ContractDeleteRequest {
@@ -46,6 +46,8 @@ const STATUS_COLORS: Record<string, string> = {
 export default function ContractDeleteRequestsView() {
   const user = getCachedUser();
   const [requests, setRequests] = useState<ContractDeleteRequest[]>([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<{ page: number; totalPages: number; total: number } | null>(null);
   const [status, setStatus] = useState("");
   const [remark, setRemark] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -57,12 +59,16 @@ export default function ContractDeleteRequestsView() {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const data = await api<ContractDeleteRequest[]>(
+      const data = await api<ContractDeleteRequest[] | { items: ContractDeleteRequest[]; pagination: { page: number; totalPages: number; total: number } }>(
         "/api/contract-delete-requests",
-        { query: status ? { status } : undefined }
+        { query: { ...(status ? { status } : {}), page: String(page), pageSize: "20" } }
       );
       if (Array.isArray(data)) {
         setRequests(data);
+        setPagination(null);
+      } else {
+        setRequests(data.items || []);
+        setPagination(data.pagination || null);
       }
     } catch (error) {
       showToast(
@@ -75,8 +81,12 @@ export default function ContractDeleteRequestsView() {
   };
 
   useEffect(() => {
+    setPage(1);
+  }, [status]);
+
+  useEffect(() => {
     fetchRequests();
-  }, [status, isAdmin]);
+  }, [status, isAdmin, page]);
 
   const handleApprove = async (id: string) => {
     const item = requests.find((r) => r.id === id);
@@ -322,6 +332,9 @@ export default function ContractDeleteRequestsView() {
                 </div>
               ))}
             </div>
+          )}
+          {pagination && (
+            <Pager page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} onChange={setPage} />
           )}
         </div>
       </div>

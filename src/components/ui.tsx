@@ -256,6 +256,36 @@ export function Dash() {
  * 而不是把标题/副标题挤压成单字竖排（合同管理页头在 ~1200px 宽度踩过这个坑）。
  */
 /** 隐藏筛选条件标签：KPI/提醒跳转带入但筛选栏没有控件的条件，必须可见且可逐项清除 */
+/** 列表分页条：总页数 <= 1 时不渲染 */
+export function Pager({
+  page,
+  totalPages,
+  total,
+  onChange,
+  className = "",
+}: {
+  page: number;
+  totalPages: number;
+  total?: number;
+  onChange: (page: number) => void;
+  className?: string;
+}) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className={`flex flex-wrap items-center justify-center gap-3 py-4 text-xs text-dim ${className}`}>
+      <span>
+        共 {total ?? "—"} 条 · 第 {page}/{totalPages} 页
+      </span>
+      <button type="button" className="btn-ghost !px-2.5 !py-1" disabled={page <= 1} onClick={() => onChange(Math.max(1, page - 1))}>
+        上一页
+      </button>
+      <button type="button" className="btn-ghost !px-2.5 !py-1" disabled={page >= totalPages} onClick={() => onChange(Math.min(totalPages, page + 1))}>
+        下一页
+      </button>
+    </div>
+  );
+}
+
 export function ActiveFilterChips({
   items,
   onClearAll,

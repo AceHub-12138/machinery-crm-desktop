@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Search, RefreshCw, Plus, Pencil, ChevronDown } from "lucide-react";
 import { api, getCachedUser } from "../lib/api";
 import { SHIPMENT_STATUS, PROVINCE_OPTIONS, label, pillTone, date } from "../lib/format";
-import { Spinner, Empty, ErrorTip, Pill, PageHeader, Dash, ActiveFilterChips } from "../components/ui";
+import { Spinner, Empty, ErrorTip, Pill, PageHeader, Dash, ActiveFilterChips, Pager } from "../components/ui";
 import { ShipmentFormSheet, openShipmentAttachment, type ShipmentLike } from "../components/shipment-forms";
 import { ShipmentDetailPanel } from "../components/shipment-detail";
 import { navigate } from "../lib/navigation";
@@ -38,6 +38,8 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
   const [createdById, setCreatedById] = useState(initialFilters?.createdById || "");
   const [kpiSalesUserId, setKpiSalesUserId] = useState(initialFilters?.kpiSalesUserId || "");
   const [rows, setRows] = useState<ShipmentLike[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<{ page: number; totalPages: number; total: number } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -50,10 +52,12 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
     setLoading(true);
     setError("");
     try {
-      const res = await api<ShipmentLike[]>("/api/shipments", {
+      const res = await api<ShipmentLike[] | { items: ShipmentLike[]; pagination: { page: number; totalPages: number; total: number } }>("/api/shipments", {
         query: {
           search,
           status,
+          page: String(page),
+          pageSize: "20",
           contractStatus: contractStatus || undefined,
           province: province || undefined,
           salesUserId: salesUserId || undefined,
@@ -68,13 +72,24 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
         },
       });
       if (requestId !== loadRequestRef.current) return;
-      setRows(res);
+      if (Array.isArray(res)) {
+        setRows(res);
+        setPagination(null);
+      } else {
+        setRows(res.items || []);
+        setPagination(res.pagination || null);
+      }
     } catch (err) {
       if (requestId === loadRequestRef.current) setError((err as Error).message);
     } finally {
       if (requestId === loadRequestRef.current) setLoading(false);
     }
-  }, [search, status, contractStatus, province, salesUserId, dateStart, dateEnd, contractId, customerId, region, businessLine, createdById, kpiSalesUserId]);
+  }, [search, status, contractStatus, province, salesUserId, dateStart, dateEnd, contractId, customerId, region, businessLine, createdById, kpiSalesUserId, page]);
+
+  const filterKey = [search, status, contractStatus, province, salesUserId, dateStart, dateEnd, contractId, customerId, region, businessLine, createdById, kpiSalesUserId].join("|");
+  useEffect(() => {
+    setPage(1);
+  }, [filterKey]);
 
   useEffect(() => {
     load();
@@ -312,6 +327,7 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
           {!loading && error && <ErrorTip message={error} onRetry={load} />}
           {!loading && !error && rows && rows.length === 0 && <Empty text="没有符合条件的发货记录" />}
         </div>
+        {pagination && <Pager page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} onChange={setPage} />}
       </div>
       {form && (
         <ShipmentFormSheet

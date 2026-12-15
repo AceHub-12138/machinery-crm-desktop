@@ -3,7 +3,7 @@ import { Search, RefreshCw, Plus, PenLine, CircleDollarSign, Unlock, Trash2, Pap
 import { formatMoney, sumByCurrency } from "../lib/currency";
 import { api } from "../lib/api";
 import { PAYMENT_STATUS, CONTRACT_STATUS, SHIPMENT_STATUS, PROVINCE_OPTIONS, label, pillTone, money, date } from "../lib/format";
-import { Spinner, Empty, ErrorTip, Pill, Sheet, Field, Dash, PageHeader, Segmented, showToast, ConfirmDialog, ActiveFilterChips } from "../components/ui";
+import { Spinner, Empty, ErrorTip, Pill, Sheet, Field, Dash, PageHeader, Segmented, showToast, ConfirmDialog, ActiveFilterChips, Pager } from "../components/ui";
 import { AttachmentLink } from "../components/attachment-preview";
 import { ContractFormSheet, PaymentFormSheet } from "../components/crm-forms";
 import { attachmentName } from "../lib/attachments";
@@ -40,6 +40,8 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
   const [signedEnd, setSignedEnd] = useState(initialFilters?.signedEnd || "");
   const [overdueShipment, setOverdueShipment] = useState(initialFilters?.overdueShipment || "");
   const [rows, setRows] = useState<ContractRow[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<{ page: number; totalPages: number; total: number } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   // 深链（工作台发货提醒行 / 任务详情）直接开详情：先放一个只带 id 的壳，
@@ -57,7 +59,7 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
     setLoading(true);
     setError("");
     try {
-      const res = await api<ContractRow[]>("/api/contracts", {
+      const res = await api<ContractRow[] | { items: ContractRow[]; pagination: { page: number; totalPages: number; total: number } }>("/api/contracts", {
         query: {
           search, tab: tab === "all" ? "" : tab,
           salesUserId: salesUserId || undefined, kpiSalesUserId: kpiSalesUserId || undefined,
@@ -65,16 +67,28 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
           contractStatus, createdStart: createdStart || undefined,
           createdEnd: createdEnd || undefined, signedStart: signedStart || undefined,
           signedEnd: signedEnd || undefined, overdueShipment: overdueShipment || undefined,
+          page: String(page), pageSize: "20",
         },
       });
       if (requestId !== loadRequestRef.current) return;
-      setRows(res);
+      if (Array.isArray(res)) {
+        setRows(res);
+        setPagination(null);
+      } else {
+        setRows(res.items || []);
+        setPagination(res.pagination || null);
+      }
     } catch (err) {
       if (requestId === loadRequestRef.current) setError((err as Error).message);
     } finally {
       if (requestId === loadRequestRef.current) setLoading(false);
     }
-  }, [search, tab, contractStatus, province, salesUserId, kpiSalesUserId, region, businessLine, createdStart, createdEnd, signedStart, signedEnd, overdueShipment]);
+  }, [search, tab, contractStatus, province, salesUserId, kpiSalesUserId, region, businessLine, createdStart, createdEnd, signedStart, signedEnd, overdueShipment, page]);
+
+  const filterKey = [search, tab, contractStatus, province, salesUserId, kpiSalesUserId, region, businessLine, createdStart, createdEnd, signedStart, signedEnd, overdueShipment].join("|");
+  useEffect(() => {
+    setPage(1);
+  }, [filterKey]);
 
   useEffect(() => {
     load();
@@ -115,7 +129,7 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
           title="合同管理"
           sub={
             rows
-              ? `共 ${rows.length} 份 · 合同额 ${groupedTotal("amount")} · 已收 ${groupedTotal("paidAmount")} · 未收 ${groupedTotal("unpaidAmount")}`
+              ? `共 ${pagination?.total ?? rows.length} 份 · 合同额 ${groupedTotal("amount")} · 已收 ${groupedTotal("paidAmount")} · 未收 ${groupedTotal("unpaidAmount")}`
               : "加载中…"
           }
         >
@@ -197,6 +211,7 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
           {!loading && error && <ErrorTip message={error} onRetry={load} />}
           {!loading && !error && rows && rows.length === 0 && <Empty text="没有符合条件的合同" />}
         </div>
+        {pagination && <Pager page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} onChange={setPage} />}
       </div>
 
       {active && (
