@@ -52,10 +52,13 @@ export default function StockMovementDrawer({ row, onClose }: { row: ErpInventor
   const [reloadKey, setReloadKey] = useState(0);
   const [printing, setPrinting] = useState(false);
   const [printContent, setPrintContent] = useState<ErpPrintContent | null>(null);
+  const [loadedKey, setLoadedKey] = useState("");
   const requestSeqRef = useRef(0);
 
   const range = useMemo(() => resolveMovementDateRange(datePreset, customFrom, customTo), [datePreset, customFrom, customTo]);
   const customRangeInvalid = datePreset === "custom" && Boolean(customFrom && customTo && customFrom > customTo);
+  // 当前筛选指纹：用于判断已加载的汇总是否仍属于当前筛选，切换筛选加载中不残留旧 summary
+  const filterKey = [materialId, warehouseId, scope, typeFilter, datePreset, customFrom, customTo].join("|");
 
   // 请求序号守卫：快速切换筛选时，旧请求响应不得覆盖新结果
   useEffect(() => {
@@ -72,6 +75,7 @@ export default function StockMovementDrawer({ row, onClose }: { row: ErpInventor
         const payload = await api<ErpStockMovementLedgerResponse>("/api/erp/stock-movements", { query });
         if (seq !== requestSeqRef.current) return;
         setData(payload);
+        setLoadedKey(filterKey);
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         setData(null);
@@ -80,12 +84,12 @@ export default function StockMovementDrawer({ row, onClose }: { row: ErpInventor
         if (seq === requestSeqRef.current) setLoading(false);
       }
     })();
-  }, [materialId, warehouseId, scope, typeFilter, datePreset, customFrom, customTo, page, customRangeInvalid, reloadKey]);
+  }, [materialId, warehouseId, scope, typeFilter, datePreset, customFrom, customTo, page, customRangeInvalid, reloadKey, filterKey]);
 
   useEffect(() => () => { requestSeqRef.current += 1; }, []);
 
-  // 日期区间非法时不沿用上一次筛选的汇总，避免摘要与当前筛选条件不一致
-  const summary: ErpStockMovementSummary | null = customRangeInvalid ? null : data?.summary ?? null;
+  // 日期区间非法或切换筛选加载中时不沿用上一次筛选的汇总，避免摘要与当前筛选条件不一致
+  const summary: ErpStockMovementSummary | null = customRangeInvalid || loadedKey !== filterKey ? null : data?.summary ?? null;
   const material = summary?.material ?? row.material ?? null;
   const unit = material?.unit || row.material?.unit || "";
   const warehouseLabel = scope === "all" ? "全部仓库" : summary?.warehouse?.name || row.warehouse?.name || "—";
@@ -196,6 +200,7 @@ export default function StockMovementDrawer({ row, onClose }: { row: ErpInventor
         title="物料进出库明细"
         subtitle={`${material?.code || ""} · ${material?.name || ""}${material?.spec ? ` · 规格 ${material.spec}` : ""}`}
         size="wide"
+        dismissible={!printing}
         onClose={onClose}
       >
         {/* 物料与库存概览 */}

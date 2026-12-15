@@ -161,6 +161,15 @@ export default function StockInPage({ initialFilters }: { initialFilters?: Recor
     }
   };
 
+  // 深链定位：库存明细的单据编号跳到 /erp/stock-in?detailId=xx 时直接打开该入库单详情（入库作废共用，详情内含作废审计）
+  const linkedDetailId = initialFilters?.detailId || "";
+  useEffect(() => {
+    if (!linkedDetailId) return;
+    setTab("history");
+    void openDetail(linkedDetailId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedDetailId]);
+
   const updateItem = (index: number, patch: Partial<FormItem>) => {
     setItems((current) => current.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
   };
