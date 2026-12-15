@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { SearchSelect, Sheet, Spinner, notify, showToast } from "./ui";
-import { buildQuotePayload, quoteLineAmount, QUOTE_MAIN_PRICE_ERROR } from "../lib/quotes";
+import { buildQuotePayload, planQuoteProductPick, quoteLineAmount, QUOTE_MAIN_PRICE_ERROR } from "../lib/quotes";
 import { moneyFull } from "../lib/format";
 import type { CustomerRow, ProductRow } from "../types";
 
@@ -53,14 +53,30 @@ export function QuoteFormSheet({ customer, onClose, onSaved }: { customer: Custo
   const pickProduct = (list: "main" | "optional", index: number, productId: string) => {
     const pool = list === "main" ? mainProducts : optionalProducts;
     const product = pool.find((item) => item.id === productId);
-    const productCurrency = product?.currency ? String(product.currency).toUpperCase() : "";
-    if (productCurrency) {
-      if (!currencyTouched) {
-        // 首次选产品时跟随产品币种，避免把 USD 产品的价格记成 CNY 报价
-        setCurrency(productCurrency);
-      } else if (productCurrency !== currency) {
-        showToast(`该产品币种为 ${productCurrency}，与当前报价币种 ${currency} 不一致，请确认`, "info");
-      }
+    const productById = new Map(products.map((item) => [item.id, item]));
+    const others = [
+      ...mains.filter((_, i) => !(list === "main" && i === index)),
+      ...optionals.filter((_, i) => !(list === "optional" && i === index)),
+    ];
+    const decision = planQuoteProductPick({
+      productCurrency: product?.currency,
+      currentCurrency: currency,
+      otherSelectedCurrencies: others
+        .map((line) => productById.get(line.productId)?.currency)
+        .filter((code): code is string => Boolean(code)),
+      hasOtherPrices: others.some((line) => line.quotedPrice !== ""),
+    });
+    if (decision.action === "reject") {
+      showToast(decision.message, "error");
+      return;
+    }
+    if (decision.action === "confirm") {
+      if (!window.confirm(decision.message)) return;
+      setCurrency(decision.currency);
+      setCurrencyTouched(true);
+    } else if (decision.currency !== currency) {
+      // 首次选产品自动跟随产品币种，避免把 USD 产品价格记成 CNY 报价
+      setCurrency(decision.currency);
     }
     update(list, index, {
       productId,
@@ -82,6 +98,15 @@ export function QuoteFormSheet({ customer, onClose, onSaved }: { customer: Custo
     }
     if (optionals.some((line) => !line.productId)) {
       setError("选配产品有未选择的行，请补全或删除");
+      return;
+    }
+    const productById = new Map(products.map((item) => [item.id, item]));
+    const pickedCurrencies = [...mains, ...optionals]
+      .map((line) => productById.get(line.productId)?.currency)
+      .filter((code): code is string => Boolean(code))
+      .map((code) => String(code).trim().toUpperCase());
+    if (new Set(pickedCurrencies).size > 1 || (pickedCurrencies[0] && pickedCurrencies[0] !== currency)) {
+      setError(`所选产品币种（${[...new Set(pickedCurrencies)].join(" / ")}）与报价币种（${currency}）不一致，请调整`);
       return;
     }
     setSaving(true);
@@ -167,7 +192,7 @@ export function QuoteFormSheet({ customer, onClose, onSaved }: { customer: Custo
   );
 
   return (
-    <Sheet title="新增报价" subtitle={customer.companyName} onClose={onClose}>
+    <Sheet title="新增报价" subtitle={customer.companyName} dismissible={!saving} onClose={() => { if (!saving) onClose(); }}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {loadErr && <div className="text-xs text-bad">产品数据加载失败：{loadErr}</div>}
         {error && <div className="text-xs text-bad">{error}</div>}

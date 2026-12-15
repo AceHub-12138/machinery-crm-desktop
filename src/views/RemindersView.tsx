@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Calendar, AlertCircle, ExternalLink, RefreshCw } from "lucide-react";
 import { api } from "../lib/api";
-import { groupFollowUpCustomers, overdueDays, type FollowUpCustomer } from "../lib/reminders";
+import { groupFollowUpCustomers, normalizeReminderTotals, overdueDays, type FollowUpCustomer } from "../lib/reminders";
 import { navigate } from "../lib/navigation";
 import { showToast } from "../components/ui";
 
@@ -15,7 +15,7 @@ function isReminderGroup(value?: string): value is ReminderGroup {
 
 export default function RemindersView({ initialGroup }: { initialGroup?: string }) {
   const [raw, setRaw] = useState<FollowUpCustomer[] | null>(null);
-  const [totals, setTotals] = useState<{ today: number; upcoming: number; overdue: number } | null>(null);
+  const [totals, setTotals] = useState<{ today: number; sevenDay: number; overdue: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const scrolledRef = useRef(false);
@@ -41,7 +41,7 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
         // 平台 followUpCustomers 只返回 8 条（take:8），计数必须取服务端真实统计值
         setTotals({
           today: Number(result?.stats?.todayFollowUp ?? NaN),
-          upcoming: Number(result?.stats?.sevenDayFollowUp ?? NaN),
+          sevenDay: Number(result?.stats?.sevenDayFollowUp ?? NaN),
           overdue: Number(result?.stats?.overdueFollowUp ?? NaN),
         });
       }
@@ -94,14 +94,14 @@ export default function RemindersView({ initialGroup }: { initialGroup?: string 
     );
   }
 
-  const todayCount = Number.isFinite(totals?.today) ? Number(totals?.today) : todayList.length;
-  const upcomingCount = Number.isFinite(totals?.upcoming) ? Number(totals?.upcoming) : upcomingList.length;
-  const overdueCount = Number.isFinite(totals?.overdue) ? Number(totals?.overdue) : overdueList.length;
+  const hasStats = totals !== null && [totals.today, totals.sevenDay, totals.overdue].every((value) => Number.isFinite(value));
+  // sevenDayFollowUp 含今日：upcoming 需减去今日，避免横幅总数与卡片把今日算两次
+  const normalized = hasStats ? normalizeReminderTotals({ today: totals!.today, sevenDay: totals!.sevenDay, overdue: totals!.overdue }) : null;
+  const todayCount = normalized ? normalized.today : todayList.length;
+  const upcomingCount = normalized ? normalized.upcoming : upcomingList.length;
+  const overdueCount = normalized ? normalized.overdue : overdueList.length;
   // 平台 followUpCustomers 只返回前 8 条：总数与展示条数不一致时必须明示，不能让用户以为只有 8 条
-  const serverTotal = [totals?.today, totals?.upcoming, totals?.overdue].reduce<number>(
-    (sum, value) => sum + (Number.isFinite(value) ? Number(value) : 0),
-    0,
-  );
+  const serverTotal = normalized ? normalized.total : raw?.length ?? 0;
   const truncated = raw !== null && serverTotal > raw.length;
 
   return (

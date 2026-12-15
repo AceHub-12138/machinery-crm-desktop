@@ -183,3 +183,42 @@ export function quoteToContractItems(items?: CustomerQuoteItemRow[] | null) {
     label: `${item.productNameSnapshot || ""} ${item.productModelSnapshot || item.product?.model || ""}`.trim(),
   }));
 }
+
+
+export type QuoteCurrencyDecision =
+  | { action: "select"; currency: string }
+  | { action: "confirm"; currency: string; message: string }
+  | { action: "reject"; message: string };
+
+/**
+ * 报价选择产品时的币种决策：
+ * - 与已选其它产品币种冲突 → 直接拒绝（同一份报价不允许混币种）；
+ * - 与当前报价币种不同且其它行已填金额 → 二次确认（切换币种不会换算已填金额）；
+ * - 与当前币种不同但尚未填价 → 自动跟随产品币种。
+ */
+export function planQuoteProductPick(input: {
+  productCurrency?: string | null;
+  currentCurrency: string;
+  otherSelectedCurrencies: string[];
+  hasOtherPrices: boolean;
+}): QuoteCurrencyDecision {
+  const normalize = (value?: string | null) => String(value || "").trim().toUpperCase();
+  const current = normalize(input.currentCurrency) || "CNY";
+  const product = normalize(input.productCurrency) || current;
+  const others = [...new Set(input.otherSelectedCurrencies.map(normalize).filter(Boolean))];
+  if (others.some((code) => code !== product)) {
+    return {
+      action: "reject",
+      message: `同一份报价只能包含同一币种的产品（已选 ${others.join(" / ")}，所选产品为 ${product}）`,
+    };
+  }
+  if (product === current) return { action: "select", currency: current };
+  if (input.hasOtherPrices) {
+    return {
+      action: "confirm",
+      currency: product,
+      message: `所选产品币种为 ${product}，与当前报价币种 ${current} 不一致；切换币种不会换算已填金额，确认切换？`,
+    };
+  }
+  return { action: "select", currency: product };
+}

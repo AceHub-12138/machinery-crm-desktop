@@ -54,3 +54,28 @@ test("宽表适配：合同表可横向滚动，表单窄窗口改单列", () =>
   assert.doesNotMatch(forms, /className="grid grid-cols-2 gap-x-4 gap-y-3\.5"/);
   assert.match(forms, /sm:grid-cols-2/);
 });
+
+
+test("发版前清单：提醒计数去重、合同页头标注本页、表单 Sheet 禁关、版本号提升", () => {
+  const reminders = read("src/views/RemindersView.tsx");
+  assert.match(reminders, /normalizeReminderTotals/);
+  assert.match(contractsView, /本页合计：合同额/);
+  assert.match(read("src/components/quote-forms.tsx"), /dismissible=\{!saving\}/);
+  assert.match(read("src/components/sales-target-card.tsx"), /dismissible=\{!saving\}/);
+  assert.match(contractsView, /dismissible=\{!requestSubmitting\}/);
+  assert.match(read("src/views/erp/SuppliersPage.tsx"), /dismissible=\{!saving\}/);
+  assert.match(read("src/views/erp/WarehousePage.tsx"), /dismissible=\{!saving\}/);
+  assert.match(read("src/views/erp/SupplierDeliveriesPage.tsx"), /dismissible=\{!saving\}/);
+  assert.match(read("src/views/erp/MaterialsPage.tsx"), /dismissible=\{!saving\}/);
+  assert.match(read("src/views/erp/BomPage.tsx"), /dismissible=\{!saving\}/);
+  assert.match(read("src/views/erp/StockCheckPage.tsx"), /dismissible=\{!submitting\}/);
+  const pkg = JSON.parse(read("package.json"));
+  assert.equal(pkg.version, "1.2.2");
+});
+
+test("预览审批夹具支持分页，ERP 写白名单不再覆盖全部 /api/erp 前缀", () => {
+  assert.match(apiSource, /PREVIEW_UNLOCK_REQUESTS, 20/);
+  assert.match(apiSource, /PREVIEW_DELETE_REQUESTS, 20/);
+  assert.doesNotMatch(apiSource, /\/\^\\\/api\\\/erp\\\/\/,\n/);
+  assert.match(apiSource, /stock-in\|stock-out\|stock-transfers\|stock-checks\|materials/);
+});

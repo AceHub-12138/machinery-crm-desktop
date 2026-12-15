@@ -242,7 +242,7 @@ function PromiseSheet({ row, onClose, onDone }: { row: ErpDeliveryRow; onClose: 
   };
 
   return (
-    <Sheet title="更新承诺日期" subtitle={`${row.orderNo || ""} · ${row.materialNameSnapshot || ""}`} onClose={onClose}>
+    <Sheet title="更新承诺日期" subtitle={`${row.orderNo || ""} · ${row.materialNameSnapshot || ""}`} dismissible={!saving} onClose={() => { if (!saving) onClose(); }}>
       <div className="space-y-3">
         <label className="block">
           <span className="label">供应商最新承诺日期 *</span>
@@ -310,7 +310,7 @@ function FollowUpSheet({ row, onClose, onDone }: { row: ErpDeliveryRow; onClose:
   };
 
   return (
-    <Sheet title="新增跟进" subtitle={`${row.orderNo || ""} · ${row.materialNameSnapshot || ""}`} onClose={onClose}>
+    <Sheet title="新增跟进" subtitle={`${row.orderNo || ""} · ${row.materialNameSnapshot || ""}`} dismissible={!saving} onClose={() => { if (!saving) onClose(); }}>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label className="block">
           <span className="label">当前进度 *</span>
@@ -399,7 +399,7 @@ function BatchSheet({ row, onClose, onDone }: { row: ErpDeliveryRow; onClose: ()
   };
 
   return (
-    <Sheet title="计划批次" subtitle={`${row.orderNo || ""} · ${row.materialNameSnapshot || ""} · 未到 ${Number(remaining).toLocaleString()}`} onClose={onClose}>
+    <Sheet title="计划批次" subtitle={`${row.orderNo || ""} · ${row.materialNameSnapshot || ""} · 未到 ${Number(remaining).toLocaleString()}`} dismissible={!saving} onClose={() => { if (!saving) onClose(); }}>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label className="block">
           <span className="label">本批计划到货数量 *</span>

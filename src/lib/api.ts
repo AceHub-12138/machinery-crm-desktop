@@ -925,8 +925,20 @@ function previewFixture(path: string): unknown {
     ],
     environment: { agentGateway: false, agentAppId: false },
   };
-  if (pathname.startsWith("/api/contract-unlock-requests")) return PREVIEW_UNLOCK_REQUESTS;
-  if (pathname.startsWith("/api/contract-delete-requests")) return PREVIEW_DELETE_REQUESTS;
+  if (pathname.startsWith("/api/contract-unlock-requests")) {
+    if (params.get("page")) {
+      const paged = paginate(PREVIEW_UNLOCK_REQUESTS, 20);
+      return { items: paged.items, pagination: paged.pagination };
+    }
+    return PREVIEW_UNLOCK_REQUESTS;
+  }
+  if (pathname.startsWith("/api/contract-delete-requests")) {
+    if (params.get("page")) {
+      const paged = paginate(PREVIEW_DELETE_REQUESTS, 20);
+      return { items: paged.items, pagination: paged.pagination };
+    }
+    return PREVIEW_DELETE_REQUESTS;
+  }
   if (pathname.startsWith("/api/system/audit/search")) return { items: PREVIEW_OPERATION_LOGS };
   if (pathname.startsWith("/api/shipments")) {
     const rows = PREVIEW_SHIPMENTS.filter((row: any) => {
@@ -1113,7 +1125,7 @@ function previewWrite(path: string): unknown {
     /^\/api\/lead-hunter\/tasks(\/.*)?$/,
     /^\/api\/admin\/agent-model-configs(\/.*)?$/,
     /^\/api\/agent\/conversations(\/.*)?$/,
-    /^\/api\/erp\//,
+    /^\/api\/erp\/(stock-in|stock-out|stock-transfers|stock-checks|materials|material-categories|warehouses|boms|suppliers|purchase-demands|purchase-orders|supplier-deliveries|procurement-config|attachments)(\/|$)/,
   ];
   if (knownOkWrites.some((pattern) => pattern.test(path))) return { ok: true };
   // 未知写操作必须报错：过去无条件返回成功，会让前端「保存成功但没变化」的契约问题在预览里无法暴露

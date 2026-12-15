@@ -19,8 +19,8 @@ export interface ReminderBuckets {
  * 因此三桶的并集恰好覆盖 API 返回的全部客户，不重不漏：
  *   - nextFollowDate 早于今天 0 点                       → overdue
  *   - 今天 0 点 <= nextFollowDate < 明天 0 点            → today
- *   - 明天 0 点 <= nextFollowDate <= 今天 + 7 天 0 点    → upcoming（7 天内到期）
- * 早于今天 0 点与第 7 天后（严格大于窗口右界）都不会被 API 返回。
+ *   - 明天 0 点 <= nextFollowDate < 今天 + 7 天 0 点     → upcoming（7 天内到期）
+ * 右界与工作台 sevenDayFollowUp 的 `lt sevenDaysLater` 对齐（不含第 7 天 0 点）。
  */
 export function groupFollowUpCustomers(customers: unknown, now = new Date()): ReminderBuckets {
   const buckets: ReminderBuckets = { today: [], upcoming: [], overdue: [] };
@@ -38,7 +38,7 @@ export function groupFollowUpCustomers(customers: unknown, now = new Date()): Re
     if (Number.isNaN(date.getTime())) continue;
     if (date < startOfToday) buckets.overdue.push(item);
     else if (date < startOfTomorrow) buckets.today.push(item);
-    else if (date <= windowEnd) buckets.upcoming.push(item);
+    else if (date < windowEnd) buckets.upcoming.push(item);
   }
   return buckets;
 }
@@ -51,4 +51,25 @@ export function overdueDays(nextFollowDate?: string | null, now = new Date()): n
   const date = new Date(nextFollowDate);
   if (Number.isNaN(date.getTime())) return 0;
   return Math.max(1, Math.round((startOfToday.getTime() - date.getTime()) / 86400000));
+}
+
+
+export interface ReminderTotals {
+  today: number;
+  upcoming: number;
+  overdue: number;
+  total: number;
+}
+
+/**
+ * 提醒计数：平台 stats.sevenDayFollowUp 含今日 [today, today+7)，
+ * 直接与 todayFollowUp 相加会把今日算两次；upcoming 必须减去今日。
+ */
+export function normalizeReminderTotals(input: { today?: number; sevenDay?: number; overdue?: number }): ReminderTotals {
+  const safe = (value: number | undefined) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
+  const today = safe(input.today);
+  const sevenDay = safe(input.sevenDay);
+  const overdue = safe(input.overdue);
+  const upcoming = Math.max(0, sevenDay - today);
+  return { today, upcoming, overdue, total: today + upcoming + overdue };
 }

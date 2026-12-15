@@ -51,6 +51,7 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
   const [paymentFor, setPaymentFor] = useState<{ contract: ContractRow; payment: ContractPaymentRow | null } | null>(null);
   const [unlockRequest, setUnlockRequest] = useState<{ contract: ContractRow; reason: string } | null>(null);
   const [deleteRequest, setDeleteRequest] = useState<{ contract: ContractRow; reason: string } | null>(null);
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadRequestRef = useRef(0);
 
@@ -129,7 +130,9 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
           title="合同管理"
           sub={
             rows
-              ? `共 ${pagination?.total ?? rows.length} 份 · 合同额 ${groupedTotal("amount")} · 已收 ${groupedTotal("paidAmount")} · 未收 ${groupedTotal("unpaidAmount")}`
+              ? pagination
+                ? `共 ${pagination.total} 份 · 第 ${pagination.page}/${pagination.totalPages} 页 · 本页合计：合同额 ${groupedTotal("amount")} · 已收 ${groupedTotal("paidAmount")} · 未收 ${groupedTotal("unpaidAmount")}`
+                : `共 ${rows.length} 份 · 合同额 ${groupedTotal("amount")} · 已收 ${groupedTotal("paidAmount")} · 未收 ${groupedTotal("unpaidAmount")}`
               : "加载中…"
           }
         >
@@ -252,7 +255,7 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
 
       {/* 申请解锁弹窗 */}
       {unlockRequest && (
-        <Sheet title="申请解锁合同" subtitle={unlockRequest.contract.contractNo} onClose={() => setUnlockRequest(null)}>
+        <Sheet title="申请解锁合同" subtitle={unlockRequest.contract.contractNo} dismissible={!requestSubmitting} onClose={() => { if (!requestSubmitting) setUnlockRequest(null); }}>
           <div className="space-y-4">
             <p className="text-sm text-dim">请说明申请解锁的原因</p>
             <textarea
@@ -264,11 +267,14 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
             />
             <div className="flex gap-3">
               <button
+                disabled={requestSubmitting}
                 onClick={async () => {
+                  if (requestSubmitting) return;
                   if (!unlockRequest.reason.trim()) {
                     showToast("请填写解锁原因", "error");
                     return;
                   }
+                  setRequestSubmitting(true);
                   try {
                     await api("/api/contract-unlock-requests", {
                       method: "POST",
@@ -278,13 +284,15 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
                     setUnlockRequest(null);
                   } catch (error) {
                     showToast(error instanceof Error ? error.message : "提交失败", "error");
+                  } finally {
+                    setRequestSubmitting(false);
                   }
                 }}
-                className="btn-brand"
+                className="btn-brand disabled:opacity-50"
               >
-                提交申请
+                {requestSubmitting ? "提交中…" : "提交申请"}
               </button>
-              <button onClick={() => setUnlockRequest(null)} className="btn-ghost">
+              <button onClick={() => setUnlockRequest(null)} disabled={requestSubmitting} className="btn-ghost disabled:opacity-50">
                 取消
               </button>
             </div>
@@ -294,7 +302,7 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
 
       {/* 申请删除弹窗 */}
       {deleteRequest && (
-        <Sheet title="申请删除合同" subtitle={deleteRequest.contract.contractNo} onClose={() => setDeleteRequest(null)}>
+        <Sheet title="申请删除合同" subtitle={deleteRequest.contract.contractNo} dismissible={!requestSubmitting} onClose={() => { if (!requestSubmitting) setDeleteRequest(null); }}>
           <div className="space-y-4">
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/30">
               <p className="text-sm text-amber-800 dark:text-amber-200">
@@ -311,11 +319,14 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
             />
             <div className="flex gap-3">
               <button
+                disabled={requestSubmitting}
                 onClick={async () => {
+                  if (requestSubmitting) return;
                   if (!deleteRequest.reason.trim()) {
                     showToast("请填写删除原因", "error");
                     return;
                   }
+                  setRequestSubmitting(true);
                   try {
                     await api("/api/contract-delete-requests", {
                       method: "POST",
@@ -325,13 +336,15 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
                     setDeleteRequest(null);
                   } catch (error) {
                     showToast(error instanceof Error ? error.message : "提交失败", "error");
+                  } finally {
+                    setRequestSubmitting(false);
                   }
                 }}
-                className="rounded-xl bg-bad px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-bad/90"
+                className="rounded-xl bg-bad px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-bad/90 disabled:opacity-50"
               >
-                提交申请
+                {requestSubmitting ? "提交中…" : "提交申请"}
               </button>
-              <button onClick={() => setDeleteRequest(null)} className="btn-ghost">
+              <button onClick={() => setDeleteRequest(null)} disabled={requestSubmitting} className="btn-ghost disabled:opacity-50">
                 取消
               </button>
             </div>

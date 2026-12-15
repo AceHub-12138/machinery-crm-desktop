@@ -316,7 +316,8 @@ export default function StockCheckPage() {
           title={`盘点单 - ${detail.batchNo}`}
           subtitle={detail.status === "DRAFT" ? "草稿：录入实盘数量与差异原因后提交" : "已完成盘点单不允许修改"}
           size="wide"
-          onClose={() => setDetail(null)}
+          dismissible={!submitting}
+          onClose={() => { if (!submitting) setDetail(null); }}
         >
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-3">

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 import { SSEParser } from "../electron/sse-parser.ts";
 import { toFetchableUploadPath, isProtectedUploadPath } from "../src/lib/attachments.ts";
-import { groupFollowUpCustomers, overdueDays } from "../src/lib/reminders.ts";
+import { groupFollowUpCustomers, normalizeReminderTotals, overdueDays } from "../src/lib/reminders.ts";
 import { canAccessView, defaultViewForRole, parseHref } from "../src/lib/navigation.ts";
 import { PROVINCE_CITY_MAP, PROVINCE_OPTIONS, sanitizeTerritories } from "../src/lib/region-data.ts";
 
@@ -53,7 +53,7 @@ test("头像路径映射：/uploads → /api/uploads（带鉴权代理），其�
 
 // ---------- 跟进提醒：按平台客户数组契约分组 ----------
 
-test("提醒分组：今日 / 7 天内到期 / 逾期 三桶（窗口对齐 API 的 lte today+7）", () => {
+test("提醒分组：今日 / 7 天内到期 / 逾期 三桶（窗口对齐工作台 lt today+7）", () => {
   const now = new Date("2026-09-09T10:00:00");
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
@@ -72,8 +72,8 @@ test("提醒分组：今日 / 7 天内到期 / 逾期 三桶（窗口对齐 API 
       mk("today-late", at(0, 23)),
       mk("tomorrow", at(1)),
       mk("day-six", at(6)),
-      mk("window-end", at(7, 0)), // 今天 +7 天 0 点：平台 lte 的闭区间右界，必须进 upcoming
-      mk("day-seven-after", at(7, 8)), // 第 7 天 0 点之后：平台 lte 不返回，桌面也不应计入
+      mk("window-end", at(7, 0)), // 今天 +7 天 0 点：平台 lt 开区间右界，与工作台统计一致不计入
+      mk("day-seven-after", at(7, 8)), // 第 7 天 0 点之后：平台不返回，桌面也不应计入
       mk("day-eight", at(8)),
       { id: "no-date", companyName: "无日期" },
       { id: "bad-date", companyName: "坏日期", nextFollowDate: "not-a-date" },
@@ -81,15 +81,15 @@ test("提醒分组：今日 / 7 天内到期 / 逾期 三桶（窗口对齐 API 
     now
   );
   assert.deepEqual(buckets.today.map((c) => c.id), ["today", "today-late"]);
-  // 修复前 day-six / window-end 会被 6*day 的旧边界丢弃；现在必须完整接住
-  assert.deepEqual(buckets.upcoming.map((c) => c.id), ["tomorrow", "day-six", "window-end"]);
+  // 右界与工作台 sevenDayFollowUp（lt 今天+7天0点）对齐：window-end 不计入 upcoming
+  assert.deepEqual(buckets.upcoming.map((c) => c.id), ["tomorrow", "day-six"]);
   assert.deepEqual(buckets.overdue.map((c) => c.id), ["overdue"]);
   const all = [...buckets.today, ...buckets.upcoming, ...buckets.overdue].map((c) => c.id);
-  // 三桶并集 = API（nextFollowDate <= today+7）返回的集合，不重不漏
-  for (const id of ["overdue", "today", "today-late", "tomorrow", "day-six", "window-end"]) {
+  // 三桶并集 = 工作台统计窗口（nextFollowDate < today+7）返回的集合，不重不漏
+  for (const id of ["overdue", "today", "today-late", "tomorrow", "day-six"]) {
     assert.equal(all.includes(id), true, `${id} 应被某个桶接住`);
   }
-  for (const id of ["day-seven-after", "day-eight", "no-date", "bad-date"]) {
+  for (const id of ["window-end", "day-seven-after", "day-eight", "no-date", "bad-date"]) {
     assert.equal(all.includes(id), false, `${id} 不应计入任何桶`);
   }
   assert.equal(new Set(all).size, all.length, "同一客户不得重复入桶");
@@ -99,6 +99,28 @@ test("提醒分组：非数组（旧客户端误用的 {today,overdue} 形状）
   const bad = groupFollowUpCustomers({ today: [1], overdue: [2] });
   assert.deepEqual(bad, { today: [], upcoming: [], overdue: [] });
   assert.deepEqual(groupFollowUpCustomers(null), { today: [], upcoming: [], overdue: [] });
+});
+
+test("提醒计数：sevenDayFollowUp 含今日，upcoming 需减去今日避免双算", () => {
+  assert.deepEqual(normalizeReminderTotals({ today: 6, sevenDay: 15, overdue: 3 }), {
+    today: 6,
+    upcoming: 9,
+    overdue: 3,
+    total: 18,
+  });
+  // 7 天内为 0 或小于今日的异常数据不得算出负数
+  assert.deepEqual(normalizeReminderTotals({ today: 5, sevenDay: 0, overdue: 0 }), {
+    today: 5,
+    upcoming: 0,
+    overdue: 0,
+    total: 5,
+  });
+  assert.deepEqual(normalizeReminderTotals({ today: NaN, sevenDay: NaN, overdue: NaN }), {
+    today: 0,
+    upcoming: 0,
+    overdue: 0,
+    total: 0,
+  });
 });
 
 test("逾期天数：至少 1 天起算，无日期/坏日期为 0", () => {

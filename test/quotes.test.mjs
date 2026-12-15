@@ -14,6 +14,7 @@ import {
   quoteSummary,
   quoteToContractItems,
   quoteTotal,
+  planQuoteProductPick,
 } from "../src/lib/quotes.ts";
 
 test("报价转合同只提交平台从原报价重建明细所需字段", () => {
@@ -179,5 +180,25 @@ test("报价明细转合同明细：quotedPrice 作为合同价，数量至少 1
       { productId: "p1", itemType: "MAIN", contractPrice: 70000, quantity: 2, sortOrder: 0, label: "BK5030 BK5030" },
       { productId: "p3", itemType: "OPTIONAL", contractPrice: 0, quantity: 1, sortOrder: 1, label: "" },
     ],
+  );
+});
+
+
+test("报价选产品币种：混币种直接拒绝，已填价切币种需确认，未填价自动跟随", () => {
+  assert.equal(
+    planQuoteProductPick({ productCurrency: "USD", currentCurrency: "CNY", otherSelectedCurrencies: ["CNY"], hasOtherPrices: true }).action,
+    "reject",
+  );
+  const confirm = planQuoteProductPick({ productCurrency: "USD", currentCurrency: "CNY", otherSelectedCurrencies: [], hasOtherPrices: true });
+  assert.equal(confirm.action, "confirm");
+  assert.equal(confirm.currency, "USD");
+  assert.match(confirm.message, /不会换算/);
+  assert.deepEqual(
+    planQuoteProductPick({ productCurrency: "USD", currentCurrency: "CNY", otherSelectedCurrencies: [], hasOtherPrices: false }),
+    { action: "select", currency: "USD" },
+  );
+  assert.deepEqual(
+    planQuoteProductPick({ productCurrency: "CNY", currentCurrency: "CNY", otherSelectedCurrencies: ["CNY"], hasOtherPrices: true }),
+    { action: "select", currency: "CNY" },
   );
 });

@@ -34,7 +34,7 @@ test("money 对未知币种使用代码前缀", () => {
 test("报价币种跟随产品、合同编辑/转合同锁定币种", () => {
   const quoteForm = read("src/components/quote-forms.tsx");
   assert.match(quoteForm, /currencyTouched/);
-  assert.match(quoteForm, /setCurrency\(productCurrency\)/);
+  assert.match(quoteForm, /planQuoteProductPick\(/);
   assert.match(quoteForm, /切换币种不会自动换算/);
   const crmForms = read("src/components/crm-forms.tsx");
   assert.match(crmForms, /disabled=\{Boolean\(editing \|\| fromQuote\)\}/);

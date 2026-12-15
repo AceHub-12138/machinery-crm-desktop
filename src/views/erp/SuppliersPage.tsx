@@ -186,7 +186,7 @@ function SupplierFormSheet({
   };
 
   return (
-    <Sheet title={supplier ? "编辑供应商" : "新增供应商"} subtitle="名称、联系人和联系电话为新建必填" onClose={onClose}>
+    <Sheet title={supplier ? "编辑供应商" : "新增供应商"} subtitle="名称、联系人和联系电话为新建必填" dismissible={!saving} onClose={() => { if (!saving) onClose(); }}>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label className="block md:col-span-2">
           <span className="label">供应商名称 *</span>

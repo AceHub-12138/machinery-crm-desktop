@@ -166,7 +166,7 @@ function WarehouseFormSheet({
   };
 
   return (
-    <Sheet title={warehouse ? "编辑仓库" : "新增仓库"} subtitle="名称与编码为必填" onClose={onClose}>
+    <Sheet title={warehouse ? "编辑仓库" : "新增仓库"} subtitle="名称与编码为必填" dismissible={!saving} onClose={() => { if (!saving) onClose(); }}>
       <div className="space-y-3">
         <label className="block">
           <span className="label">仓库名称 *</span>

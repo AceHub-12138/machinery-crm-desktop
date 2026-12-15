@@ -309,7 +309,7 @@ function SalesTargetDialog({
   };
 
   return (
-    <Sheet title="设置销售目标" subtitle="同一周期 + 指标 + 范围只保留一条目标，重复保存即覆盖" onClose={onClose}>
+    <Sheet title="设置销售目标" subtitle="同一周期 + 指标 + 范围只保留一条目标，重复保存即覆盖" dismissible={!saving} onClose={() => { if (!saving) onClose(); }}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {err && <div className="text-xs text-bad">{err}</div>}
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">

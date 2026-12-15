@@ -420,7 +420,8 @@ function BomFormSheet({
       title={editId ? "编辑整机清单" : "新建整机清单"}
       subtitle="先选择产品型号，再批量加入物料并填写单台用量"
       size="full"
-      onClose={onClose}
+      dismissible={!saving}
+      onClose={() => { if (!saving) onClose(); }}
     >
       {loading ? (
         <div className="py-16 flex justify-center"><Spinner /></div>

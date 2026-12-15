@@ -309,7 +309,8 @@ function MaterialFormSheet({
     <Sheet
       title={material ? "编辑物料" : "新增物料"}
       subtitle="编码、名称、分类为必填"
-      onClose={onClose}
+      dismissible={!saving}
+      onClose={() => { if (!saving) onClose(); }}
     >
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
@@ -432,7 +433,7 @@ function CategoryWarningSheet({
   };
 
   return (
-    <Sheet title="分类预警设置" subtitle="某分类库存 ≤ 此数量时预警；留空表示该分类不预警" onClose={onClose}>
+    <Sheet title="分类预警设置" subtitle="某分类库存 ≤ 此数量时预警；留空表示该分类不预警" dismissible={!saving} onClose={() => { if (!saving) onClose(); }}>
       <div className="space-y-2">
         <p className="rounded-lg bg-panel2/60 px-3 py-2 text-xs leading-5 text-faint">
           物料勾选「启用安全库存」并填写安全库存时，优先按物料值预警；未勾选的物料按此处分类预警线预警。
