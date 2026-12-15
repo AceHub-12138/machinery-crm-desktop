@@ -2,6 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseHref } from "../src/lib/navigation.ts";
 import {
   addDaysToDateString,
   buildStockMovementQuery,
@@ -322,4 +325,51 @@ test("预览夹具：服务端分页（page/pageSize）与非法参数报错", (
   assert.throws(() => previewStockMovementsResponse(q("allWarehouses=1")), /查看全部仓库明细时必须指定物料/);
   assert.throws(() => previewStockMovementsResponse(q("dateFrom=2026-02-30")), /开始日期格式无效/);
   assert.throws(() => previewStockMovementsResponse(q("dateFrom=2026-12-10&dateTo=2026-12-01")), /开始日期不能晚于结束日期/);
+});
+
+
+// ---------- 单据深链接线（行为 + 接线契约） ----------
+
+test("深链解析：/erp/stock-in?detailId=xx 解析为 erp-stock-in 视图并携带 detailId", () => {
+  const target = parseHref("/erp/stock-in?detailId=si-1");
+  assert.equal(target?.view, "erp-stock-in");
+  assert.equal(target?.params?.detailId, "si-1");
+  const transfer = parseHref("/erp/stock-transfers?transferId=tr-1");
+  assert.equal(transfer?.view, "erp-stock-transfers");
+  assert.equal(transfer?.params?.transferId, "tr-1");
+  // 与明细跳转地址保持一致：入库 / 入库作废都定位到入库列表的 detailId
+  for (const refType of ["StockIn", "StockInVoid"]) {
+    const href = stockMovementDocumentHref(refType, "si-origin");
+    const parsed = parseHref(href);
+    assert.equal(parsed?.view, "erp-stock-in");
+    assert.equal(parsed?.params?.detailId, "si-origin");
+  }
+});
+
+test("接线契约：四个单据页都消费深链参数，ErpView 透传 initialFilters，入库单深链自动打开详情", () => {
+  const read = (path) => readFileSync(resolve(process.cwd(), path), "utf8");
+  const stockIn = read("src/views/erp/StockInPage.tsx");
+  const stockOut = read("src/views/erp/StockOutPage.tsx");
+  const stockCheck = read("src/views/erp/StockCheckPage.tsx");
+  const transfers = read("src/views/erp/StockTransfersPage.tsx");
+  const erpView = read("src/views/ErpView.tsx");
+  const drawer = read("src/views/erp/StockMovementDrawer.tsx");
+
+  // 入库单（入库与入库作废共用）：读取 detailId 并直接调用详情接口打开弹窗，而不是只停在列表页
+  assert.match(stockIn, /initialFilters\?\.detailId/);
+  assert.match(stockIn, /openDetail\(linkedDetailId\)/);
+  assert.match(stockIn, /api<ErpStockInRow>\(`\/api\/erp\/stock-in\/\$\{id\}`\)/);
+  assert.match(stockIn, /setDetail\(data\)/);
+  // 出库 / 盘点 / 调拨
+  assert.match(stockOut, /initialFilters\?\.detailId/);
+  assert.match(stockOut, /openDetail\(linkedDetailId\)/);
+  assert.match(stockCheck, /initialFilters\?\.detailId/);
+  assert.match(stockCheck, /openDetail\(linkedDetailId\)/);
+  assert.match(transfers, /initialFilters\?\.transferId/);
+  // 容器透传
+  for (const name of ["StockInPage", "StockOutPage", "StockCheckPage", "StockTransfersPage"]) {
+    assert.match(erpView, new RegExp(`<${name} initialFilters=\\{initialFilters\\} />`));
+  }
+  // 打印中禁止误关抽屉
+  assert.match(drawer, /dismissible=\{!printing\}/);
 });
