@@ -7,7 +7,7 @@ import { date, dateTime } from "../../lib/format";
 import type { ErpInventoryRow, ErpStockCheckItemRow, ErpStockCheckRow, ErpWarehouseRow } from "../../types";
 
 /** 盘点单：选仓拉账面快照 → 创建草稿 → 录实盘/差异原因 → 提交（不可逆，自动调库存写流水） */
-export default function StockCheckPage() {
+export default function StockCheckPage({ initialFilters }: { initialFilters?: Record<string, string | undefined> }) {
   const canEdit = getCachedUser()?.role === "SUPER_ADMIN" || getCachedUser()?.role === "WAREHOUSE";
   const [tab, setTab] = useState<"history" | "form">("history");
 
@@ -120,6 +120,14 @@ export default function StockCheckPage() {
       showToast((err as Error).message, "error");
     }
   };
+
+  // 深链定位：库存明细的单据编号跳到 /erp/stock-check?detailId=xx 时直接打开该盘点单详情
+  const linkedDetailId = initialFilters?.detailId || "";
+  useEffect(() => {
+    if (!linkedDetailId) return;
+    void openDetail(linkedDetailId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedDetailId]);
 
   const updateDetailItem = (itemId: string, patch: Partial<ErpStockCheckItemRow>) => {
     setDetail((current) => {

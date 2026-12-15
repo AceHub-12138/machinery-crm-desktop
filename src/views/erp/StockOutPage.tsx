@@ -13,7 +13,7 @@ interface CreatorOption { id: string; name?: string | null }
 interface FormItem { materialId: string; quantity: string }
 
 /** 出库单：生产领用/盘亏/其他；前端按所选仓库校验可用量（平台服务端仍有最终校验） */
-export default function StockOutPage() {
+export default function StockOutPage({ initialFilters }: { initialFilters?: Record<string, string | undefined> }) {
   const canEdit = getCachedUser()?.role === "SUPER_ADMIN" || getCachedUser()?.role === "WAREHOUSE";
   const [tab, setTab] = useState<"history" | "form">("history");
 
@@ -199,6 +199,14 @@ export default function StockOutPage() {
       showToast((err as Error).message, "error");
     }
   };
+
+  // 深链定位：库存明细的单据编号跳到 /erp/stock-out?detailId=xx 时直接打开该出库单详情
+  const linkedDetailId = initialFilters?.detailId || "";
+  useEffect(() => {
+    if (!linkedDetailId) return;
+    void openDetail(linkedDetailId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedDetailId]);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">

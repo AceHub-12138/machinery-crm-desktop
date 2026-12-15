@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { api, getCachedUser } from "../../lib/api";
-import { Spinner, Empty, ErrorTip, PageHeader, SearchSelect, ConfirmDialog, notify, showToast } from "../../components/ui";
+import { Spinner, Empty, ErrorTip, PageHeader, SearchSelect, ConfirmDialog, notify, showToast, Pill } from "../../components/ui";
 import { dateTime } from "../../lib/format";
 import type { ErpMaterialRow, ErpStockTransferRow, ErpWarehouseRow } from "../../types";
 
 /** 库存调拨：确认即同时生成调出/调入流水，金额按调出仓移动加权平均结转 */
-export default function StockTransfersPage() {
+export default function StockTransfersPage({ initialFilters }: { initialFilters?: Record<string, string | undefined> }) {
   const canEdit = getCachedUser()?.role === "SUPER_ADMIN" || getCachedUser()?.role === "WAREHOUSE";
   const [warehouses, setWarehouses] = useState<ErpWarehouseRow[]>([]);
   const [materials, setMaterials] = useState<ErpMaterialRow[]>([]);
   const [rows, setRows] = useState<ErpStockTransferRow[] | null>(null);
+  // 深链定位：库存明细的单据编号跳到 /erp/stock-transfers?transferId=xx 时高亮并滚动到该调拨单
+  const [highlightId] = useState(() => initialFilters?.transferId || "");
+  const highlightRef = useRef<HTMLTableRowElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [fromWarehouseId, setFromWarehouseId] = useState("");
@@ -43,6 +46,11 @@ export default function StockTransfersPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!highlightId || !highlightRef.current) return;
+    highlightRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [highlightId, rows]);
 
   const warehouseName = (id: string) => warehouses.find((warehouse) => warehouse.id === id)?.name || "—";
 
@@ -134,8 +142,16 @@ export default function StockTransfersPage() {
             </thead>
             <tbody>
               {rows?.map((row, index) => (
-                <tr key={row.id} className="row-hover fade-up" style={{ animationDelay: `${Math.min(index * 20, 300)}ms` }}>
-                  <td className="td mono text-xs">{row.transferNo}</td>
+                <tr
+                  key={row.id}
+                  ref={row.id === highlightId ? highlightRef : undefined}
+                  className={`row-hover fade-up ${row.id === highlightId ? "!bg-warn/10 ring-1 ring-inset ring-warn/60" : ""}`}
+                  style={{ animationDelay: `${Math.min(index * 20, 300)}ms` }}
+                >
+                  <td className="td mono text-xs">
+                    {row.transferNo}
+                    {row.id === highlightId && <Pill tone="text-warn bg-warn/10 ml-2">当前定位</Pill>}
+                  </td>
                   <td className="td text-dim">{warehouseName(row.fromWarehouseId)}</td>
                   <td className="td text-dim">{warehouseName(row.toWarehouseId)}</td>
                   <td className="td text-dim">{row.reason || "—"}</td>

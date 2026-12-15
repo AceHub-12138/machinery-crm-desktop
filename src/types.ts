@@ -308,6 +308,66 @@ export interface ErpMaterialRow {
   createdAt?: string;
 }
 
+export interface ErpStockMovementLedgerRow {
+  id: string;
+  warehouseId: string;
+  warehouseName?: string | null;
+  materialId: string;
+  type: string;
+  typeLabel?: string;
+  refType: string;
+  refId: string;
+  documentNo?: string | null;
+  documentId?: string | null;
+  quantity: number | string;
+  beforeQty: number | string;
+  afterQty: number | string;
+  remark?: string | null;
+  operatorName?: string | null;
+  createdAt: string;
+  warehouse?: { id?: string; name?: string; code?: string | null } | null;
+  material?: { id?: string; name?: string; code?: string; spec?: string | null; unit?: string } | null;
+}
+
+export interface ErpStockMovementSummary {
+  materialId: string;
+  warehouseId: string | null;
+  allWarehouses: boolean;
+  dateFrom: string | null;
+  dateTo: string | null;
+  openingQty: number;
+  openingSource: "MOVEMENT" | "HISTORICAL_INVENTORY" | "MIXED" | "NONE";
+  inboundTotal: number;
+  outboundTotal: number;
+  netChange: number;
+  currentQty: number;
+  currentAmount: number;
+  afterPeriodNet: number;
+  expectedQty: number;
+  difference: number;
+  balanced: boolean;
+  movementCount: number;
+  warehouses: Array<{
+    warehouseId: string;
+    openingQty: number;
+    openingSource: "MOVEMENT" | "HISTORICAL_INVENTORY" | "NONE";
+    inboundTotal: number;
+    outboundTotal: number;
+    currentQty: number;
+    currentAmount: number;
+  }>;
+  caliber: string;
+  material?: { id: string; code: string; name: string; spec?: string | null; unit?: string } | null;
+  warehouse?: { id: string; name: string; code?: string | null } | null;
+}
+
+export interface ErpStockMovementLedgerResponse {
+  items: ErpStockMovementLedgerRow[];
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  summary: ErpStockMovementSummary | null;
+  filters?: Record<string, unknown>;
+}
+
 export interface ErpInventoryRow {
   id: string;
   warehouseId: string;

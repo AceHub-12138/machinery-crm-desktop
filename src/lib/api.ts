@@ -1,4 +1,4 @@
-import { isInventoryBelowWarningThreshold } from "./erp";
+import { isInventoryBelowWarningThreshold, previewStockMovementsResponse } from "./erp";
 import type { ApiResult, SessionUser } from "./ipc";
 
 export class ApiError extends Error {
@@ -541,6 +541,8 @@ const PREVIEW_ERP_INVENTORY = [
   { id: "preview-inv-2", warehouseId: "preview-wh-1", materialId: "preview-mat-2", quantity: 4, totalAmount: 9600, avgPrice: 2400, warehouse: { id: "preview-wh-1", name: "大川成品仓", code: "DC-CP" }, material: PREVIEW_ERP_MATERIALS[1] },
   { id: "preview-inv-3", warehouseId: "preview-wh-2", materialId: "preview-mat-3", quantity: 18, totalAmount: 12240, avgPrice: 680, warehouse: { id: "preview-wh-2", name: "外购件仓", code: "DC-WG" }, material: PREVIEW_ERP_MATERIALS[2] },
   { id: "preview-inv-4", warehouseId: "preview-wh-2", materialId: "preview-mat-4", quantity: 0, totalAmount: 0, avgPrice: null, warehouse: { id: "preview-wh-2", name: "外购件仓", code: "DC-WG" }, material: PREVIEW_ERP_MATERIALS[3] },
+  // 与库存流水夹具一致：三爪卡盘 2026-09-09 由外购件仓调拨 3 个到大川成品仓
+  { id: "preview-inv-5", warehouseId: "preview-wh-1", materialId: "preview-mat-3", quantity: 3, totalAmount: 2040, avgPrice: 680, warehouse: { id: "preview-wh-1", name: "大川成品仓", code: "DC-CP" }, material: PREVIEW_ERP_MATERIALS[2] },
 ];
 
 const PREVIEW_ERP_STOCK_IN_ITEM = {
@@ -549,8 +551,8 @@ const PREVIEW_ERP_STOCK_IN_ITEM = {
   quantity: 10,
   unitPrice: 660,
   amount: 6600,
-  beforeQty: 8,
-  afterQty: 18,
+  beforeQty: 12,
+  afterQty: 22,
   unitSnapshot: "个",
   materialNameSnapshot: "三爪卡盘 200mm",
   materialCodeSnapshot: "WG-1001",
@@ -606,7 +608,7 @@ const PREVIEW_ERP_STOCK_OUTS = [
     createdAt: "2026-09-11T10:00:00+08:00",
     productionOrderId: null,
     warehouse: { id: "preview-wh-2", name: "外购件仓", code: "DC-WG" },
-    items: [{ ...PREVIEW_ERP_STOCK_IN_ITEM, id: "preview-so-item-1", quantity: 2, beforeQty: 20, afterQty: 18 }],
+    items: [{ ...PREVIEW_ERP_STOCK_IN_ITEM, id: "preview-so-item-1", quantity: 2, beforeQty: 22, afterQty: 20 }],
   },
 ];
 
@@ -1028,6 +1030,7 @@ function previewFixture(path: string): unknown {
   if (pathname.startsWith("/api/erp/boms/")) return previewErpBomDetail(pathname);
   if (pathname.startsWith("/api/erp/boms")) return PREVIEW_ERP_BOMS;
   if (pathname.startsWith("/api/erp/products")) return PREVIEW_ERP_PRODUCTS;
+  if (pathname.startsWith("/api/erp/stock-movements")) return previewStockMovementsResponse(params);
   if (pathname.startsWith("/api/erp/inventory")) {
     const alertOnly = params.get("alertOnly") === "1";
     const items = alertOnly

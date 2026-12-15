@@ -3,6 +3,8 @@ import { useEffect } from "react";
 export interface ErpPrintContent {
   title: string;
   subtitle?: string;
+  /** 附加说明行（物料信息、筛选条件、期间汇总、对账结果等），逐行渲染 */
+  notes?: string[];
   headers: string[];
   rows: (string | number)[][];
 }
@@ -30,6 +32,9 @@ export function ErpPrintArea({ content, onDone }: { content: ErpPrintContent | n
     <div className="erp-print-sheet" aria-hidden="true">
       <h1>{content.title}</h1>
       {content.subtitle && <p className="print-sub">{content.subtitle}</p>}
+      {content.notes?.map((line, index) => (
+        <p key={index} className="print-sub">{line}</p>
+      ))}
       <table>
         <thead>
           <tr>{content.headers.map((header) => <th key={header}>{header}</th>)}</tr>

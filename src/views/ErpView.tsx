@@ -30,11 +30,11 @@ export default function ErpView({ sub, initialFilters }: { sub: string; initialF
     case "stock-in":
       return <StockInPage initialFilters={initialFilters} />;
     case "stock-out":
-      return <StockOutPage />;
+      return <StockOutPage initialFilters={initialFilters} />;
     case "stock-transfers":
-      return <StockTransfersPage />;
+      return <StockTransfersPage initialFilters={initialFilters} />;
     case "stock-check":
-      return <StockCheckPage />;
+      return <StockCheckPage initialFilters={initialFilters} />;
     case "suppliers":
       return <SuppliersPage />;
     case "purchase-demands":

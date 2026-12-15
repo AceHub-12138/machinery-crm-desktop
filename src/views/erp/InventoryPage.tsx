@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Eraser, Printer, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, Eraser, ListTree, Printer, RefreshCw, Search } from "lucide-react";
 import { api, getCachedUser } from "../../lib/api";
 import { Pill, Spinner, Empty, ErrorTip, PageHeader, Sheet, SearchSelect, showToast, ConfirmDialog } from "../../components/ui";
 import { flattenCategories, isInventoryBelowWarningThreshold, collectPrintRows, resolveInventoryWarningThreshold } from "../../lib/erp";
 import { money } from "../../lib/format";
 import { ErpPrintArea, type ErpPrintContent } from "./print-sheet";
+import StockMovementDrawer from "./StockMovementDrawer";
 import type { ErpInventoryRow, ErpMaterialCategoryRow, ErpWarehouseRow } from "../../types";
 
 /** 库存台账：只读总览 + 缺货预警弹窗 + 打印当前筛选结果 + 零库存行清除（对齐平台 /erp/inventory） */
@@ -34,6 +35,7 @@ export default function InventoryPage({ initialFilters }: { initialFilters?: Rec
   const [printing, setPrinting] = useState(false);
   const [clearTarget, setClearTarget] = useState<ErpInventoryRow | null>(null);
   const [clearing, setClearing] = useState(false);
+  const [detailRow, setDetailRow] = useState<ErpInventoryRow | null>(null);
   const [searchInput, setSearchInput] = useState(search);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadRequestRef = useRef(0);
@@ -194,7 +196,7 @@ export default function InventoryPage({ initialFilters }: { initialFilters?: Rec
                 <th className="th !text-right">预警线</th>
                 <th className="th !text-right">库存金额</th>
                 <th className="th !text-center">状态</th>
-                {canClearZeroRows && <th className="th !text-center">操作</th>}
+                <th className="th !text-center">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -221,17 +223,27 @@ export default function InventoryPage({ initialFilters }: { initialFilters?: Rec
                         <Pill tone="text-ok bg-ok/10">正常</Pill>
                       )}
                     </td>
-                    {canClearZeroRows && (
-                      <td className="td text-center">
-                        {isZero ? (
-                          <button className="btn-ghost !px-1.5 !py-1 text-xs text-bad" title="清除该零库存结存行" onClick={() => setClearTarget(row)}>
-                            <Eraser size={13} />
-                          </button>
-                        ) : (
-                          <span className="text-faint">—</span>
+                    <td className="td text-center">
+                      <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <button
+                          className="btn-ghost !px-2 !py-1 text-xs"
+                          title="查看该物料进出库明细"
+                          onClick={() => setDetailRow(row)}
+                        >
+                          <ListTree size={13} />
+                          明细
+                        </button>
+                        {canClearZeroRows && (
+                          isZero ? (
+                            <button className="btn-ghost !px-1.5 !py-1 text-xs text-bad" title="清除该零库存结存行" onClick={() => setClearTarget(row)}>
+                              <Eraser size={13} />
+                            </button>
+                          ) : (
+                            <span className="text-faint">—</span>
+                          )
                         )}
-                      </td>
-                    )}
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -314,6 +326,8 @@ export default function InventoryPage({ initialFilters }: { initialFilters?: Rec
           }}
         />
       )}
+
+      {detailRow && <StockMovementDrawer row={detailRow} onClose={() => setDetailRow(null)} />}
 
       <ErpPrintArea content={printContent} onDone={() => setPrintContent(null)} />
     </div>
