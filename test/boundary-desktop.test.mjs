@@ -79,3 +79,29 @@ test("预览审批夹具支持分页，ERP 写白名单不再覆盖全部 /api/e
   assert.doesNotMatch(apiSource, /\/\^\\\/api\\\/erp\\\/\/,\n/);
   assert.match(apiSource, /stock-in\|stock-out\|stock-transfers\|stock-checks\|materials/);
 });
+
+
+test("1.2.2 更新说明存在且版本号与 package.json 一致", () => {
+  const changelog = read("src/lib/changelog.ts");
+  const pkg = JSON.parse(read("package.json"));
+  const first = changelog.match(/version: "([^"]+)"/);
+  assert.equal(first?.[1], pkg.version);
+  assert.match(changelog, /version: "1\.2\.2"/);
+  assert.match(changelog, /报价币种跟随所选产品/);
+});
+
+test("发货页头分页时显示总数与本页条数，不再把本页 20 条写成共 N 条", () => {
+  assert.match(shipmentsView, /共 \$\{pagination\.total\} 条发货记录/);
+  assert.match(shipmentsView, /本页 \$\{rows\.length\} 条/);
+});
+
+test("Excel 导入弹窗确认导入中禁止关闭并防止重复提交", () => {
+  const dialog = read("src/views/erp/MaterialImportDialog.tsx");
+  assert.match(dialog, /onBusyChange\?\.\(confirming \|\| loading\)/);
+  assert.match(dialog, /if \(confirming\) return;/);
+  assert.match(dialog, /disabled=\{confirming\} onClick=\{onClose\}/);
+  const materials = read("src/views/erp/MaterialsPage.tsx");
+  assert.match(materials, /const \[importBusy, setImportBusy\]/);
+  assert.match(materials, /dismissible=\{!importBusy\}/);
+  assert.match(materials, /onBusyChange=\{setImportBusy\}/);
+});

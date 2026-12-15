@@ -82,10 +82,13 @@ export function MaterialImportDialog({
   categories,
   onClose,
   onImported,
+  onBusyChange,
 }: {
   categories: ErpMaterialCategoryRow[];
   onClose: () => void;
   onImported: () => void | Promise<void>;
+  /** 预览/确认导入中通知外层弹窗禁止关闭，避免导入进行中被关掉或重复打开 */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [materials, setMaterials] = useState<ErpMaterialRow[]>([]);
@@ -100,6 +103,10 @@ export function MaterialImportDialog({
 
   const flatCategories = useMemo(() => flattenCategories(categories), [categories]);
   const unresolvedRows = rows.filter((row) => row.status === "MISSING_CODE" && !resolutions[String(row.rowNumber)]?.action);
+
+  useEffect(() => {
+    onBusyChange?.(confirming || loading);
+  }, [confirming, loading, onBusyChange]);
 
   useEffect(() => {
     api<ErpMaterialRow[]>("/api/erp/materials")
@@ -127,6 +134,8 @@ export function MaterialImportDialog({
   };
 
   const confirmImport = async () => {
+    // 确认导入中重复点击/回车会重复提交，这里同步拦住
+    if (confirming) return;
     setConfirming(true);
     setMessage("");
     try {
@@ -169,15 +178,15 @@ export function MaterialImportDialog({
             className="hidden"
             onChange={(event) => setFile(event.target.files?.[0] || null)}
           />
-          <button className="btn-ghost text-xs" onClick={() => fileInputRef.current?.click()}>
+          <button className="btn-ghost text-xs" disabled={confirming} onClick={() => fileInputRef.current?.click()}>
             <Upload size={14} />
             {file ? file.name : "选择 Excel 文件"}
           </button>
-          <button className="btn-ghost text-xs" onClick={() => void downloadMaterialImportTemplate()}>
+          <button className="btn-ghost text-xs" disabled={confirming} onClick={() => void downloadMaterialImportTemplate()}>
             <FileDown size={14} />
             下载模板
           </button>
-          <button className="btn-brand !py-1.5 text-xs" disabled={!file || loading} onClick={() => void preview()}>
+          <button className="btn-brand !py-1.5 text-xs" disabled={!file || loading || confirming} onClick={() => void preview()}>
             {loading ? <Spinner className="!h-3.5 !w-3.5" /> : "预览导入"}
           </button>
         </div>
@@ -292,7 +301,7 @@ export function MaterialImportDialog({
 
       <div className="flex items-center justify-end gap-2">
         {unresolvedRows.length > 0 && <span className="mr-auto text-xs text-warn">还有 {unresolvedRows.length} 行缺少图号/编号需要选择处理方式</span>}
-        <button className="btn-ghost" onClick={onClose}>关闭</button>
+        <button className="btn-ghost" disabled={confirming} onClick={onClose}>关闭</button>
         <button className="btn-brand" disabled={rows.length === 0 || unresolvedRows.length > 0 || confirming} onClick={() => void confirmImport()}>
           {confirming ? <Spinner className="!h-4 !w-4" /> : "确认导入"}
         </button>

@@ -118,7 +118,16 @@ export default function ShipmentsView({ initialFilters }: { initialFilters?: Rec
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="px-6 pt-5 pb-4">
-        <PageHeader title="发货管理" sub={`共 ${rows?.length ?? "…"} 条发货记录 · 单击任意行查看客户/合同详情与发货进度 · 只显示您权限范围内的数据`}>
+        <PageHeader
+          title="发货管理"
+          sub={
+            rows
+              ? pagination
+                ? `共 ${pagination.total} 条发货记录 · 第 ${pagination.page}/${pagination.totalPages} 页 · 本页 ${rows.length} 条 · 单击任意行查看客户/合同详情与发货进度 · 只显示您权限范围内的数据`
+                : `共 ${rows.length} 条发货记录 · 单击任意行查看客户/合同详情与发货进度 · 只显示您权限范围内的数据`
+              : "加载中…"
+          }
+        >
           <button className="btn-brand" onClick={() => setForm({ mode: "create" })}>
             <Plus size={16} />
             登记发货

@@ -30,6 +30,7 @@ export default function MaterialsPage() {
   const [deleting, setDeleting] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadRequestRef = useRef(0);
   const canEdit = getCachedUser()?.role === "SUPER_ADMIN" || getCachedUser()?.role === "WAREHOUSE";
@@ -234,9 +235,16 @@ export default function MaterialsPage() {
       )}
 
       {showImport && (
-        <Sheet title="Excel 导入物料" subtitle="两步确认：先预览差异，再确认写入" size="wide" onClose={() => setShowImport(false)}>
+        <Sheet
+          title="Excel 导入物料"
+          subtitle="两步确认：先预览差异，再确认写入"
+          size="wide"
+          dismissible={!importBusy}
+          onClose={() => { if (!importBusy) setShowImport(false); }}
+        >
           <MaterialImportDialog
             categories={categories}
+            onBusyChange={setImportBusy}
             onClose={() => setShowImport(false)}
             onImported={() => load()}
           />
