@@ -644,6 +644,7 @@ export function previewStockMovementsResponse(params: URLSearchParams): ErpStock
   const allWarehouses = params.get("allWarehouses") === "1";
   const type = (params.get("type") || "").trim();
   const refType = (params.get("refType") || "").trim();
+  const search = (params.get("search") || "").trim().toLowerCase();
   const dateFromRaw = (params.get("dateFrom") || "").trim();
   const dateToRaw = (params.get("dateTo") || "").trim();
 
@@ -670,6 +671,11 @@ export function previewStockMovementsResponse(params: URLSearchParams): ErpStock
     if (!allWarehouses && warehouseId && seed.warehouseId !== warehouseId) return false;
     if (type && seed.type !== type) return false;
     if (refType && seed.refType !== refType) return false;
+    if (search) {
+      const material = PREVIEW_MOVEMENT_MATERIALS[seed.materialId];
+      const searchable = `${material?.code || ""} ${material?.name || ""} ${material?.spec || ""}`.toLowerCase();
+      if (!searchable.includes(search)) return false;
+    }
     const t = new Date(seed.createdAt).getTime();
     if (periodStart && t < periodStart.getTime()) return false;
     if (periodEnd && t > periodEnd.getTime()) return false;
@@ -681,6 +687,9 @@ export function previewStockMovementsResponse(params: URLSearchParams): ErpStock
   });
 
   const total = scopedSeeds.length;
+  const periodMaterialIds = new Set(scopedSeeds.map((seed) => seed.materialId));
+  const inboundTotal = scopedSeeds.reduce((sum, seed) => sum + (seed.quantity > 0 ? seed.quantity : 0), 0);
+  const outboundTotal = scopedSeeds.reduce((sum, seed) => sum + (seed.quantity < 0 ? -seed.quantity : 0), 0);
   const start = (page - 1) * pageSize;
   const items = scopedSeeds.slice(start, start + pageSize).map(previewMovementRow);
 
@@ -713,6 +722,7 @@ export function previewStockMovementsResponse(params: URLSearchParams): ErpStock
     items,
     pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
     summary,
+    periodSummary: { materialCount: periodMaterialIds.size, movementCount: total, inboundTotal, outboundTotal, netChange: inboundTotal - outboundTotal },
     filters: {
       warehouseId: allWarehouses ? null : warehouseId || null,
       materialId: materialId || null,

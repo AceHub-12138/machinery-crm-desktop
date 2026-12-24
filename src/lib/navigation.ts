@@ -14,6 +14,7 @@ const ERP_ROLE_DESKTOP_VIEWS: ReadonlySet<View> = new Set(["tasks", "chat", "set
 export const ERP_VIEW_ROLES: Readonly<Record<string, readonly string[]>> = {
   "erp-dashboard": ["SUPER_ADMIN", "PURCHASE", "WAREHOUSE"],
   "erp-inventory": ["SUPER_ADMIN", "PURCHASE", "WAREHOUSE"],
+  "erp-stock-movements": ["SUPER_ADMIN", "PURCHASE", "WAREHOUSE"],
   "erp-materials": ["SUPER_ADMIN", "PURCHASE", "WAREHOUSE"],
   "erp-bom": ["SUPER_ADMIN", "WAREHOUSE"],
   "erp-warehouse": ["SUPER_ADMIN", "WAREHOUSE"],
@@ -48,7 +49,7 @@ const Route: Record<string, View> = {
   "/contract-delete-requests": "contract-delete-requests", "/operation-logs": "operation-logs", "/reminders": "reminders",
   "/admin/agent": "admin-agent", "/admin/cockpit": "admin-cockpit", "/admin/config": "admin-config",
   "/admin/health": "admin-health", "/admin/master-data": "admin-master-data", "/xiaochuan": "chat",
-  "/erp/inventory": "erp-inventory", "/erp/materials": "erp-materials", "/erp/bom": "erp-bom",
+  "/erp/inventory": "erp-inventory", "/erp/stock-movements": "erp-stock-movements", "/erp/materials": "erp-materials", "/erp/bom": "erp-bom",
   "/erp/warehouse": "erp-warehouse", "/erp/stock-in": "erp-stock-in", "/erp/stock-out": "erp-stock-out",
   "/erp/stock-transfers": "erp-stock-transfers", "/erp/stock-check": "erp-stock-check",
   "/erp/suppliers": "erp-suppliers", "/erp/purchase-demands": "erp-purchase-demands",

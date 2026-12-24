@@ -61,6 +61,7 @@ const GROUPS: { label: string; items: { key: View; label: string; icon: typeof L
     label: "库存与物料",
     items: [
       { key: "erp-inventory", label: "库存台账", icon: PackageSearch },
+      { key: "erp-stock-movements", label: "库存出入库月报", icon: History },
       { key: "erp-materials", label: "物料管理", icon: Boxes },
       { key: "erp-bom", label: "整机用料 BOM", icon: Component },
       { key: "erp-warehouse", label: "仓库设置", icon: Warehouse },

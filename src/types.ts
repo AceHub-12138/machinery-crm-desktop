@@ -365,6 +365,7 @@ export interface ErpStockMovementLedgerResponse {
   items: ErpStockMovementLedgerRow[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
   summary: ErpStockMovementSummary | null;
+  periodSummary?: { materialCount: number; movementCount: number; inboundTotal: number; outboundTotal: number; netChange: number };
   filters?: Record<string, unknown>;
 }
 

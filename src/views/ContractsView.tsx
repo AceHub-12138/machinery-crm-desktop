@@ -8,7 +8,7 @@ import { AttachmentLink } from "../components/attachment-preview";
 import { ContractFormSheet, PaymentFormSheet } from "../components/crm-forms";
 import { attachmentName } from "../lib/attachments";
 import type { ContractPaymentRow, ContractRow } from "../types";
-import { crmExportFilename, exportDate, saveCrmExcel, type CrmExportFormat } from "../lib/crm-export";
+import { collectCrmExportRows, crmExportFilename, exportDate, saveCrmExcel, type CrmExportFormat } from "../lib/crm-export";
 import { CrmExportPrintArea, type CrmExportPrintContent } from "./crm-export-print";
 
 const TABS = [
@@ -152,22 +152,63 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
           exportFormat: format,
         },
       });
-      const rows = Array.isArray(response) ? response : response.items || [];
-      const headers = ["合同编号", "客户名称", "设备名称", "业务员", "币种", "合同金额", "已收金额", "未收金额", "回款状态", "合同状态", "签订日期", "预计发货日期"];
-      const exportRows = rows.map((contract) => [
-        contract.contractNo,
-        contract.customer?.companyName || "",
-        contract.equipmentName || contract.equipmentModel || "",
-        contract.salesUser?.name || "未分配",
-        contract.currency || "CNY",
-        Number(contract.amount || 0),
-        Number(contract.paidAmount || 0),
-        Number(contract.unpaidAmount || 0),
-        label(PAYMENT_STATUS, contract.paymentStatus),
-        label(CONTRACT_STATUS, contract.contractStatus),
-        exportDate(contract.signedDate),
-        exportDate(contract.estimatedShipmentDate),
-      ]);
+      const firstRows = Array.isArray(response) ? response : response.items || [];
+      const result = await collectCrmExportRows({
+        initialRows: firstRows,
+        total: pagination?.total ?? firstRows.length,
+        fetchPage: async (page, pageSize) => {
+          const pageResponse = await api<{ items?: ContractRow[]; pagination?: { total?: number } }>("/api/contracts", {
+            query: {
+              search,
+              tab: tab === "all" ? undefined : tab,
+              salesUserId: salesUserId || undefined,
+              kpiSalesUserId: kpiSalesUserId || undefined,
+              region: region || undefined,
+              province: province || undefined,
+              businessLine: businessLine || undefined,
+              contractStatus: contractStatus || undefined,
+              createdStart: createdStart || undefined,
+              createdEnd: createdEnd || undefined,
+              signedStart: signedStart || undefined,
+              signedEnd: signedEnd || undefined,
+              overdueShipment: overdueShipment || undefined,
+              page: String(page),
+              pageSize: String(pageSize),
+            },
+          });
+          return { rows: pageResponse.items || [], total: pageResponse.pagination?.total };
+        },
+      });
+      const rows = result.rows;
+      if (result.truncated) showToast("合同超过 10000 份，仅导出前 10000 份，请增加筛选条件", "info");
+      const headers = ["合同编号", "客户名称", "设备名称及采购数量", "产品数量", "业务员", "合同金额", "已收金额", "未收金额", "回款状态", "合同状态", "签订日期", "备注"];
+      const exportRows = rows.map((contract) => {
+        const items = contract.items || [];
+        const productQuantity = items.length
+          ? items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity ?? 1) || 0), 0)
+          : contract.equipmentName || contract.equipmentModel ? 1 : 0;
+        const equipmentDetails = items.length
+          ? items.map((item) => {
+              const name = `${item.productNameSnapshot || ""} ${item.productModelSnapshot || ""}`.trim();
+              const itemTypeLabel = item.itemType === "OPTIONAL" ? "选配件" : "主产品";
+              return `${itemTypeLabel}：${name || "未命名设备"} × ${Number(item.quantity ?? 1) || 0}`;
+            }).join("；")
+          : `${contract.equipmentName || ""} ${contract.equipmentModel || ""}`.trim() || "-";
+        return [
+          contract.contractNo,
+          contract.customer?.companyName || "",
+          equipmentDetails,
+          productQuantity,
+          contract.salesUser?.name || "未分配",
+          Number(contract.amount || 0),
+          Number(contract.paidAmount || 0),
+          Number(contract.unpaidAmount || 0),
+          label(PAYMENT_STATUS, contract.paymentStatus),
+          label(CONTRACT_STATUS, contract.contractStatus),
+          exportDate(contract.signedDate),
+          contract.remark || "",
+        ];
+      });
       const subtitle = `筛选结果 ${rows.length} 条 · 导出时间 ${new Date().toLocaleString("zh-CN")}`;
       if (format === "excel") {
         const saved = await saveCrmExcel({ filename: crmExportFilename("合同管理", "xlsx"), sheetName: "合同列表", headers, rows: exportRows });
@@ -228,6 +269,10 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
               onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
+          <label className="inline-flex items-center gap-2 text-xs text-dim">创建开始<input className="input !w-36" type="date" aria-label="合同创建开始日期" value={createdStart} onChange={(event) => setCreatedStart(event.target.value)} /></label>
+          <label className="inline-flex items-center gap-2 text-xs text-dim">创建结束<input className="input !w-36" type="date" aria-label="合同创建结束日期" value={createdEnd} onChange={(event) => setCreatedEnd(event.target.value)} /></label>
+          <label className="inline-flex items-center gap-2 text-xs text-dim">签订开始<input className="input !w-36" type="date" aria-label="合同签订开始日期" value={signedStart} onChange={(event) => setSignedStart(event.target.value)} /></label>
+          <label className="inline-flex items-center gap-2 text-xs text-dim">签订结束<input className="input !w-36" type="date" aria-label="合同签订结束日期" value={signedEnd} onChange={(event) => setSignedEnd(event.target.value)} /></label>
           <button className="btn-brand" onClick={() => setContractForm({ mode: "create" })}>
             <Plus size={15} /> 新建合同
           </button>

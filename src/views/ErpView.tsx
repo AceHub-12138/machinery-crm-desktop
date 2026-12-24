@@ -1,6 +1,7 @@
 import BomPage from "./erp/BomPage";
 import DashboardPage from "./erp/DashboardPage";
 import InventoryPage from "./erp/InventoryPage";
+import StockMovementsPage from "./erp/StockMovementsPage";
 import MaterialsPage from "./erp/MaterialsPage";
 import PurchaseDemandsPage from "./erp/PurchaseDemandsPage";
 import PurchaseOrdersPage from "./erp/PurchaseOrdersPage";
@@ -23,6 +24,8 @@ export default function ErpView({ sub, initialFilters }: { sub: string; initialF
       return <DashboardPage />;
     case "materials":
       return <MaterialsPage />;
+    case "stock-movements":
+      return <StockMovementsPage />;
     case "bom":
       return <BomPage />;
     case "warehouse":

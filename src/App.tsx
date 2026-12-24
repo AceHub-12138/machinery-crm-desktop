@@ -34,7 +34,7 @@ import logoBadge from "./assets/logo-badge.png";
 import type { SessionUser } from "./lib/ipc";
 import { canAccessView, defaultViewForRole, type NavigateEvent } from "./lib/navigation";
 
-export type View = "dashboard" | "customers" | "leads" | "lead-hunter" | "products" | "contracts" | "shipments" | "aftersales" | "chat" | "tasks" | "users" | "settings" | "contract-unlock-requests" | "contract-delete-requests" | "operation-logs" | "reminders" | "admin-agent" | "admin-cockpit" | "admin-config" | "admin-health" | "admin-master-data" | "erp-dashboard" | "erp-inventory" | "erp-materials" | "erp-bom" | "erp-warehouse" | "erp-stock-in" | "erp-stock-out" | "erp-stock-transfers" | "erp-stock-check" | "erp-suppliers" | "erp-purchase-demands" | "erp-purchase-orders" | "erp-supplier-deliveries";
+export type View = "dashboard" | "customers" | "leads" | "lead-hunter" | "products" | "contracts" | "shipments" | "aftersales" | "chat" | "tasks" | "users" | "settings" | "contract-unlock-requests" | "contract-delete-requests" | "operation-logs" | "reminders" | "admin-agent" | "admin-cockpit" | "admin-config" | "admin-health" | "admin-master-data" | "erp-dashboard" | "erp-inventory" | "erp-stock-movements" | "erp-materials" | "erp-bom" | "erp-warehouse" | "erp-stock-in" | "erp-stock-out" | "erp-stock-transfers" | "erp-stock-check" | "erp-suppliers" | "erp-purchase-demands" | "erp-purchase-orders" | "erp-supplier-deliveries";
 
 export default function App() {
   return (

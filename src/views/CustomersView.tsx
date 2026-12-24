@@ -22,7 +22,7 @@ import { QuoteFormSheet } from "../components/quote-forms";
 import { QuoteDetailSheet } from "../components/quote-detail";
 import { QUOTE_LOCKED_MESSAGE, quoteContractAction, quoteSummary } from "../lib/quotes";
 import type { CustomerRow, FollowRecordRow, CustomerQuoteRow, QuoteContractLink } from "../types";
-import { crmExportFilename, exportDate, saveCrmExcel, type CrmExportFormat } from "../lib/crm-export";
+import { collectCrmExportRows, crmExportFilename, exportDate, saveCrmExcel, type CrmExportFormat } from "../lib/crm-export";
 import { CrmExportPrintArea, type CrmExportPrintContent } from "./crm-export-print";
 
 const STATUS_OPTIONS = ["NEW_LEAD", "CONTACTED", "QUOTED", "NEGOTIATING", "WON", "LOST", "INACTIVE"];
@@ -149,25 +149,40 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
   const exportCustomers = async (format: CrmExportFormat) => {
     setExporting(format);
     try {
-      const response = await api<{ customers: CustomerRow[] }>("/api/customers", {
+      const exportFilters = {
+        search,
+        status,
+        level,
+        province: province || undefined,
+        assignedUserId: assignedUserId || undefined,
+        followUp: followUp || undefined,
+        region: region || undefined,
+        city: city || undefined,
+        tag: tag || undefined,
+        businessLine: businessLine || undefined,
+        kpiSalesUserId: kpiSalesUserId || undefined,
+        createdStart: createdStart || undefined,
+        createdEnd: createdEnd || undefined,
+      };
+      const response = await api<{ customers: CustomerRow[]; pagination?: { total?: number } }>("/api/customers", {
         query: {
-          search,
-          status,
-          level,
-          province: province || undefined,
-          assignedUserId: assignedUserId || undefined,
-          followUp: followUp || undefined,
-          region: region || undefined,
-          city: city || undefined,
-          tag: tag || undefined,
-          businessLine: businessLine || undefined,
-          kpiSalesUserId: kpiSalesUserId || undefined,
-          createdStart: createdStart || undefined,
-          createdEnd: createdEnd || undefined,
+          ...exportFilters,
           exportFormat: format,
         },
       });
-      const rows = response.customers || [];
+      const firstRows = response.customers || [];
+      const result = await collectCrmExportRows({
+        initialRows: firstRows,
+        total: Number(response.pagination?.total ?? pagination?.total ?? firstRows.length),
+        fetchPage: async (page, pageSize) => {
+          const pageResponse = await api<{ customers?: CustomerRow[]; items?: CustomerRow[]; pagination?: { total?: number } }>("/api/customers", {
+            query: { ...exportFilters, page: String(page), pageSize: String(pageSize) },
+          });
+          return { rows: pageResponse.customers || pageResponse.items || [], total: pageResponse.pagination?.total };
+        },
+      });
+      const rows = result.rows;
+      if (result.truncated) showToast("客户超过 10000 家，仅导出前 10000 家，请增加筛选条件", "info");
       const headers = ["客户名称", "联系人", "电话", "邮箱", "地区", "等级", "客户状态", "负责人", "最近跟进", "下次跟进"];
       const exportRows = rows.map((customer) => [
         customer.companyName,
@@ -259,6 +274,8 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
             <option value="overdue">逾期未跟进</option>
             <option value="due">全部待跟进</option>
           </select>
+          <label className="inline-flex items-center gap-2 text-xs text-dim">创建开始<input className="input !w-36" type="date" aria-label="客户创建开始日期" value={createdStart} onChange={(event) => { setPage(1); setCreatedStart(event.target.value); }} /></label>
+          <label className="inline-flex items-center gap-2 text-xs text-dim">创建结束<input className="input !w-36" type="date" aria-label="客户创建结束日期" value={createdEnd} onChange={(event) => { setPage(1); setCreatedEnd(event.target.value); }} /></label>
         </div>
         {hiddenFilters.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">

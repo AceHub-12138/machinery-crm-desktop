@@ -6,6 +6,28 @@ export function crmExportFilename(name: string, extension: string, now = new Dat
   return `${name}_${datePart}_${timePart}.${extension}`;
 }
 
+/** 补齐服务端分页结果，避免导出只包含当前列表页。 */
+export async function collectCrmExportRows<T>(input: {
+  initialRows: T[];
+  total: number;
+  fetchPage: (page: number, pageSize: number) => Promise<{ rows: T[]; total?: number }>;
+  maxRows?: number;
+}): Promise<{ rows: T[]; truncated: boolean }> {
+  const maxRows = input.maxRows ?? 10000;
+  if (input.total <= input.initialRows.length) return { rows: input.initialRows, truncated: false };
+
+  const pageSize = 100;
+  const rows: T[] = [];
+  const totalPages = Math.ceil(Math.min(input.total, maxRows) / pageSize);
+  for (let page = 1; page <= totalPages; page += 1) {
+    const result = await input.fetchPage(page, pageSize);
+    if (!result.rows.length) break;
+    rows.push(...result.rows);
+    if (rows.length >= maxRows || (result.total !== undefined && rows.length >= result.total)) break;
+  }
+  return { rows: rows.slice(0, maxRows), truncated: input.total > maxRows };
+}
+
 function base64FromBytes(bytes: Uint8Array) {
   let binary = "";
   const chunkSize = 0x8000;
