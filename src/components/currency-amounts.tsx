@@ -3,11 +3,12 @@
 import { useEffect, useRef } from "react";
 import { currencyDisplayRows, type CurrencyDisplayLine, type CurrencyAmount } from "../lib/currency";
 
-/** 固定读数区预留两行外币；金额先缩至 12px，再缩写为万/亿，数字不省略。 */
+/** 金额在卡片内左对齐；空间不足时先缩小字号，再缩写为万/亿，数字不省略。 */
 export function CurrencyAmounts({ rows, primarySize = 30, className = "" }: { rows: CurrencyAmount[]; primarySize?: number; className?: string }) {
   const lines = currencyDisplayRows(rows);
   const foreignSize = Math.max(14, Math.floor(primarySize * 0.75));
-  return <span data-currency-amounts className={className} title={lines.title} style={{ display: "inline-flex", flexDirection: "column", width: "100%", minWidth: 0, height: Math.ceil(primarySize * 1.2 + foreignSize * 2.4), textAlign: "right", fontVariantNumeric: "tabular-nums", overflow: "hidden" }}>
+  const height = Math.ceil(primarySize * 1.2 + lines.foreign.length * foreignSize * 1.2);
+  return <span data-currency-amounts className={className} title={lines.title} style={{ display: "inline-flex", flexDirection: "column", width: "100%", minWidth: 0, height, textAlign: "left", fontVariantNumeric: "tabular-nums", overflow: "hidden" }}>
     <FittedAmount line={lines.primary} title={lines.primary.full} size={primarySize} />
     {lines.foreign.map(line => <FittedAmount key={line.full} line={line} title={lines.title} size={foreignSize} secondary />)}
   </span>;
@@ -49,7 +50,7 @@ function FittedAmount({ line, title, size, secondary = false }: { line: Currency
     document.fonts?.ready.then(fit);
     return () => { disposed = true; observer.disconnect(); };
   }, [line.full, line.compact, size]);
-  return <span ref={rowRef} data-currency-line={secondary ? "foreign" : "CNY"} title={title} style={{ display: "flex", flexShrink: 0, alignItems: "baseline", justifyContent: "flex-end", width: "100%", minWidth: 0, whiteSpace: "nowrap", fontSize: Math.max(12, size), lineHeight: "1.2", ...(secondary ? { color: "var(--color-dim)", fontWeight: 400 } : {}) }}>
+  return <span ref={rowRef} data-currency-line={secondary ? "foreign" : "CNY"} title={title} style={{ display: "flex", flexShrink: 0, alignItems: "baseline", justifyContent: "flex-start", width: "100%", minWidth: 0, whiteSpace: "nowrap", fontSize: Math.max(12, size), lineHeight: "1.2", ...(secondary ? { color: "var(--color-dim)", fontWeight: 400 } : {}) }}>
     <span ref={amountRef} data-currency-number data-amount-format="full" data-full-amount={line.full} title={title} style={{ display: "block", flexShrink: 0, maxWidth: "100%", minWidth: 0, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", textOverflow: "clip" }}>{line.full}</span>
     {line.explanation && <span ref={explanationRef} data-currency-explanation title={title} style={{ marginLeft: 0, maxWidth: 0, minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", fontSize: 12 }}>{line.explanation}</span>}
   </span>;

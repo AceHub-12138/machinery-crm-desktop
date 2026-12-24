@@ -95,7 +95,7 @@ export function SalesTargetCard({
     (selected?.salesUserId ? "指定销售" : "全公司");
 
   return (
-    <div className="panel fade-up flex flex-col" style={{ animationDelay: `${delay}ms` }}>
+    <div className="panel fade-up flex h-[320px] min-w-0 flex-col" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
         <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
           <span className="h-4 w-1 rounded-full bg-gradient-to-b from-brandhi to-brand" />
