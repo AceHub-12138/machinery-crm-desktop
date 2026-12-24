@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { CurrencyAmounts } from "../components/currency-amounts";
+import { FittedMetricValue } from "../components/fitted-metric-value";
 import { dashboardAmounts, type DashboardAmounts, type CurrencyAmount } from "../lib/currency";
 import { RefreshCw, ClipboardList, CalendarClock, Wrench, ArrowRight } from "lucide-react";
 import { api } from "../lib/api";
@@ -181,17 +182,23 @@ function Tile({
   href?: string;
   title?: string;
 }) {
-  const className = `kpi-tile panel panel-hover fade-up flex w-full flex-col gap-1 h-[152px] overflow-hidden px-4 py-3.5 text-left ${href ? "cursor-pointer" : ""}`;
+  const className = `kpi-tile panel panel-hover fade-up flex h-[152px] w-full min-w-0 flex-col overflow-hidden px-4 py-3.5 text-left ${href ? "cursor-pointer" : ""}`;
   const body = (
     <>
-      <span className="label flex items-center gap-1">
+      <span className="label flex min-w-0 items-center gap-1 text-left">
         {label}
         {href && <ArrowRight size={11} className="shrink-0 text-brand opacity-60" />}
       </span>
-      <span className={`mono block w-full min-w-0 text-[22px] font-semibold leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-full ${glow}`}>
-        {amounts ? <CurrencyAmounts rows={amounts} primarySize={22} /> : <CountUp value={value} format={format} />}
+      <span className="mt-2 flex min-h-[48px] w-full min-w-0 items-start text-left">
+        {amounts ? (
+          <CurrencyAmounts rows={amounts} primarySize={22} className={`mono font-semibold leading-tight ${glow}`} />
+        ) : (
+          <FittedMetricValue className={`mono font-semibold leading-tight ${glow}`}>
+            <CountUp value={value} format={format} />
+          </FittedMetricValue>
+        )}
       </span>
-      {sub !== undefined && <span className="text-xs text-faint">{sub}</span>}
+      {sub !== undefined && <span className="mt-auto min-h-4 w-full text-left text-xs text-faint">{sub}</span>}
     </>
   );
   if (href) {
@@ -376,9 +383,10 @@ export default function DashboardView() {
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto flex max-w-[1400px] flex-col gap-4 px-6 py-5">
         {/* 英雄区 */}
-        <div className="panel panel-glow relative h-[280px] overflow-hidden px-6 py-5">
+        <div className="panel panel-glow relative min-h-[246px] overflow-hidden px-6 py-5">
           <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(238,125,44,0.16),transparent_65%)]" />
-          <div className="relative flex min-w-0 items-center justify-between gap-6">
+          <div className="pointer-events-none absolute -bottom-28 left-1/3 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(46,129,169,0.1),transparent_70%)]" />
+          <div className="relative grid min-w-0 grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(260px,1fr)_120px]">
             <div className="hero-block fade-up min-w-0">
               <div className="flex items-baseline gap-2.5">
                 <span className="text-lg font-semibold">
@@ -387,56 +395,41 @@ export default function DashboardView() {
                 </span>
                 <span className="text-xs text-faint">{cnDate()}</span>
               </div>
-              <div className="mt-3 flex items-end gap-6">
-                <div className="w-[340px] max-w-full">
-                  <div className="label">本期新增合同额</div>
-                  <div className="mono text-brandhi num-glow mt-1 text-[40px] font-bold leading-none">
-                    <CurrencyAmounts rows={dashboardAmounts(stats?.amountsByCurrency, "periodContractAmount", stats?.periodContractAmount)} primarySize={40} />
-                  </div>
-                  <div className="mt-2 flex items-center gap-2 text-xs text-faint">
-                    <span className="rounded-full bg-brand/12 px-2 py-0.5 text-brandhi">
-                      <span className="mono">{stats?.periodNewContracts ?? 0}</span> 份合同
-                    </span>
-                    <span className="rounded-full bg-steel/20 px-2 py-0.5">
-                      发货 <span className="mono">{stats?.periodShipments ?? 0}</span>
-                    </span>
-                    <span className="rounded-full bg-steel/20 px-2 py-0.5">
-                      新增客户 <span className="mono">{stats?.periodNewCustomers ?? 0}</span>
-                    </span>
-                  </div>
+              <div className="mt-4 min-w-0 rounded-2xl border border-brand/20 bg-brand/5 p-4">
+                <div className="label text-left">本期新增合同额</div>
+                <div className="mono mt-1 min-w-0 text-left text-brandhi num-glow">
+                  <CurrencyAmounts rows={dashboardAmounts(stats?.amountsByCurrency, "periodContractAmount", stats?.periodContractAmount)} primarySize={40} />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-faint">
+                  <span className="rounded-full bg-brand/12 px-2.5 py-1 text-brandhi">
+                    <span className="mono">{stats?.periodNewContracts ?? 0}</span> 份合同
+                  </span>
+                  <span className="rounded-full bg-steel/20 px-2.5 py-1">
+                    发货 <span className="mono">{stats?.periodShipments ?? 0}</span>
+                  </span>
+                  <span className="rounded-full bg-steel/20 px-2.5 py-1">
+                    新增客户 <span className="mono">{stats?.periodNewCustomers ?? 0}</span>
+                  </span>
                 </div>
               </div>
             </div>
-            <div className="hero-ring fade-up flex items-center gap-6" style={{ animationDelay: "120ms" }}>
-              <div className="hidden flex-col gap-1 md:flex">
-                <div className="w-[230px] min-w-0">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-dim">已收</span>
-                    <span className="mono min-w-0 flex-1 text-ok"><CurrencyAmounts rows={dashboardAmounts(stats?.amountsByCurrency, "totalPaidAmount", stats?.totalPaidAmount)} primarySize={14} /></span>
-                  </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-steel/20">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-ok/70 to-ok transition-all duration-1000"
-                      style={{ width: `${paidShare}%` }}
-                    />
-                  </div>
-                </div>
-                <div className="w-[230px] min-w-0">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-dim">未收</span>
-                    <span className="mono min-w-0 flex-1 text-warn"><CurrencyAmounts rows={dashboardAmounts(stats?.amountsByCurrency, "totalUnpaidAmount", stats?.totalUnpaidAmount)} primarySize={14} /></span>
-                  </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-steel/20">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-warn/60 to-warn transition-all duration-1000"
-                      style={{ width: `${100 - paidShare}%` }}
-                    />
-                  </div>
-                </div>
-                <div className="text-xs text-faint">
-                  累计合同额 <span className="mono block text-brandhi"><CurrencyAmounts rows={dashboardAmounts(stats?.amountsByCurrency, "totalContractAmount", stats?.totalContractAmount)} primarySize={14} /></span>
-                </div>
+            <div className="hero-ring fade-up flex min-w-0 flex-col gap-2" style={{ animationDelay: "120ms" }}>
+              <div className="dashboard-settlement-row">
+                <div className="label text-left">已收</div>
+                <div className="mono mt-0.5 text-left text-ok"><CurrencyAmounts rows={dashboardAmounts(stats?.amountsByCurrency, "totalPaidAmount", stats?.totalPaidAmount)} primarySize={16} /></div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-steel/20"><div className="h-full rounded-full bg-gradient-to-r from-ok/70 to-ok transition-all duration-1000" style={{ width: `${paidShare}%` }} /></div>
               </div>
+              <div className="dashboard-settlement-row">
+                <div className="label text-left">未收</div>
+                <div className="mono mt-0.5 text-left text-warn"><CurrencyAmounts rows={dashboardAmounts(stats?.amountsByCurrency, "totalUnpaidAmount", stats?.totalUnpaidAmount)} primarySize={16} /></div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-steel/20"><div className="h-full rounded-full bg-gradient-to-r from-warn/60 to-warn transition-all duration-1000" style={{ width: `${100 - paidShare}%` }} /></div>
+              </div>
+              <div className="dashboard-settlement-row">
+                <div className="label text-left">累计合同额</div>
+                <div className="mono mt-0.5 text-left text-brandhi"><CurrencyAmounts rows={dashboardAmounts(stats?.amountsByCurrency, "totalContractAmount", stats?.totalContractAmount)} primarySize={16} /></div>
+              </div>
+            </div>
+            <div className="hero-ring fade-up flex items-center justify-start lg:justify-center" style={{ animationDelay: "180ms" }}>
               <Ring pct={paidRate} size={104} label="人民币回款率" />
             </div>
           </div>
@@ -542,84 +535,86 @@ export default function DashboardView() {
 
         {!error && stats && (
           <>
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-4 gap-2">
               <Tile delay={0} label="客户总数" value={stats.totalCustomers} sub={<>本期新增 <span className="mono text-brandhi">{stats.periodNewCustomers}</span></>} href="/customers" />
               <Tile delay={60} label="本期回款" value={stats.periodPaidAmount} glow="text-ok num-glow-ok" amounts={dashboardAmounts(stats.amountsByCurrency, "periodPaidAmount", stats.periodPaidAmount)} sub="本期新建合同的已收款" href={kpiHrefs.periodContractAmount} title="查看本期新建合同（已收合计与本期回款同源）" />
               <Tile delay={120} label="未回款余额" value={stats.totalUnpaidAmount} glow="text-warn num-glow-warn" amounts={dashboardAmounts(stats.amountsByCurrency, "totalUnpaidAmount", stats.totalUnpaidAmount)} sub={<>未收 <span className="mono">{stats.unpaidContracts}</span> 笔 · 部分 <span className="mono">{stats.partialPaidContracts}</span> 笔</>} href="/contracts?tab=unpaid" />
               <Tile delay={180} label="今日待跟进" value={stats.todayFollowUp} glow={stats.todayFollowUp > 0 ? "text-brandhi" : ""} sub={`近 7 日待跟进 ${stats.sevenDayFollowUp}`} href="/reminders?group=today" />
             </div>
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-4 gap-2">
               <Tile delay={240} label="逾期未跟进" value={stats.overdueFollowUp} glow={stats.overdueFollowUp > 0 ? "text-bad num-glow-bad" : ""} sub="超过计划跟进日期" href="/reminders?group=overdue" />
               <Tile delay={300} label="今日应发货" value={stats.todayShipmentDue} glow={stats.todayShipmentDue > 0 ? "text-brandhi" : ""} sub={`7 日内应发 ${stats.sevenDayShipmentDue}`} href={SHIPMENT_REMINDER_HREFS.today} />
               <Tile delay={360} label="逾期未发货" value={stats.overdueShipmentDue} glow={stats.overdueShipmentDue > 0 ? "text-bad num-glow-bad" : ""} sub="超过预计发货日期" href={kpiHrefs.overdueShipmentDue} />
               <Tile delay={420} label="累计合同额" value={stats.totalContractAmount} amounts={dashboardAmounts(stats.amountsByCurrency, "totalContractAmount", stats.totalContractAmount)} sub="全部合同按币种合计" href="/contracts" />
             </div>
 
-            {/* 销售目标达成率：独立端点 /api/crm/sales-targets（工作台接口不含目标字段） */}
-            {salesTargetReadable && (
-              <SalesTargetCard
-                salesUsers={data?.salesUsers || []}
-                currentUserId={user?.id}
-                isSuperAdmin={user?.role === "SUPER_ADMIN"}
-                delay={120}
-              />
-            )}
-
-            {/* 发货提醒：角标是服务端完整计数，列表被服务端 take:8 截断，
-                所以固定卡片高度 + 内部滚动，并在底部给「查看全部 →」兜住看不到的条数 */}
-            <div className="panel fade-up flex h-[320px] flex-col" style={{ animationDelay: "120ms" }}>
-              <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                  <span className="h-4 w-1 rounded-full bg-gradient-to-b from-brandhi to-brand" /> 发货提醒
-                </div>
-                <Segmented
-                  options={[
-                    { value: "today", label: `今日 ${stats.todayShipmentDue ?? 0}` },
-                    { value: "sevenDays", label: `7日内 ${stats.sevenDayShipmentDue ?? 0}` },
-                    { value: "overdue", label: `逾期 ${stats.overdueShipmentDue ?? 0}` },
-                  ] as const}
-                  value={reminderTab}
-                  onChange={setReminderTab}
+            <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
+              {/* 销售目标达成率：独立端点 /api/crm/sales-targets（工作台接口不含目标字段） */}
+              {salesTargetReadable && (
+                <SalesTargetCard
+                  salesUsers={data?.salesUsers || []}
+                  currentUserId={user?.id}
+                  isSuperAdmin={user?.role === "SUPER_ADMIN"}
+                  delay={120}
                 />
-              </div>
-              {reminderList.length === 0 ? (
-                <Empty text="该时段暂无提醒" />
-              ) : (
-                <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-1">
-                  {reminderList.map((c) => (
-                    <button
-                      type="button"
-                      key={c.id}
-                      className="row-hover flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left"
-                      title={`查看合同 ${c.contractNo}`}
-                      onClick={() => navigate(`/contracts/${c.id}`)}
-                    >
-                      <CalendarClock size={14} className="shrink-0 text-faint" />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm">
-                          {c.customer?.companyName || "—"}
-                          <span className="text-faint"> · {c.equipmentName || c.equipmentModel}</span>
-                        </div>
-                        <div className="mono mt-0.5 text-xs text-faint">{c.contractNo}</div>
-                      </div>
-                      <Pill tone={reminderTab === "overdue" ? "text-bad bg-bad/10" : "text-brandhi bg-brand/10"}>
-                        {date(c.estimatedShipmentDate)}
-                      </Pill>
-                    </button>
-                  ))}
-                </div>
               )}
-              <div className="mt-auto flex items-center justify-between gap-2 px-4 pb-3 pt-1">
-                <span className="text-[11px] text-faint">
-                  {reminderHidden > 0 ? `卡片仅展示前 ${reminderList.length} 条，其余 ${reminderHidden} 条在列表页` : ""}
-                </span>
-                <button
-                  type="button"
-                  className="text-xs font-medium text-brandhi hover:underline"
-                  onClick={() => navigate(SHIPMENT_REMINDER_HREFS[reminderTab])}
-                >
-                  查看全部 →
-                </button>
+
+              {/* 发货提醒：角标是服务端完整计数，列表被服务端 take:8 截断，
+                  所以固定卡片高度 + 内部滚动，并在底部给「查看全部 →」兜住看不到的条数 */}
+              <div className="panel fade-up flex h-[320px] min-w-0 flex-col" style={{ animationDelay: "120ms" }}>
+                <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                    <span className="h-4 w-1 rounded-full bg-gradient-to-b from-brandhi to-brand" /> 发货提醒
+                  </div>
+                  <Segmented
+                    options={[
+                      { value: "today", label: `今日 ${stats.todayShipmentDue ?? 0}` },
+                      { value: "sevenDays", label: `7日内 ${stats.sevenDayShipmentDue ?? 0}` },
+                      { value: "overdue", label: `逾期 ${stats.overdueShipmentDue ?? 0}` },
+                    ] as const}
+                    value={reminderTab}
+                    onChange={setReminderTab}
+                  />
+                </div>
+                {reminderList.length === 0 ? (
+                  <Empty text="该时段暂无提醒" />
+                ) : (
+                  <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-1">
+                    {reminderList.map((c) => (
+                      <button
+                        type="button"
+                        key={c.id}
+                        className="row-hover flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left"
+                        title={`查看合同 ${c.contractNo}`}
+                        onClick={() => navigate(`/contracts/${c.id}`)}
+                      >
+                        <CalendarClock size={14} className="shrink-0 text-faint" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm">
+                            {c.customer?.companyName || "—"}
+                            <span className="text-faint"> · {c.equipmentName || c.equipmentModel}</span>
+                          </div>
+                          <div className="mono mt-0.5 text-xs text-faint">{c.contractNo}</div>
+                        </div>
+                        <Pill tone={reminderTab === "overdue" ? "text-bad bg-bad/10" : "text-brandhi bg-brand/10"}>
+                          {date(c.estimatedShipmentDate)}
+                        </Pill>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-auto flex items-center justify-between gap-2 px-4 pb-3 pt-1">
+                  <span className="text-[11px] text-faint">
+                    {reminderHidden > 0 ? `卡片仅展示前 ${reminderList.length} 条，其余 ${reminderHidden} 条在列表页` : ""}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-brandhi hover:underline"
+                    onClick={() => navigate(SHIPMENT_REMINDER_HREFS[reminderTab])}
+                  >
+                    查看全部 →
+                  </button>
+                </div>
               </div>
             </div>
 

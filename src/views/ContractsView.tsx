@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, RefreshCw, Plus, PenLine, CircleDollarSign, Unlock, Trash2, Paperclip } from "lucide-react";
+import { Search, RefreshCw, Plus, PenLine, CircleDollarSign, Unlock, Trash2, Paperclip, FileSpreadsheet, FileText } from "lucide-react";
 import { formatMoney, sumByCurrency } from "../lib/currency";
-import { api } from "../lib/api";
+import { api, getCachedUser } from "../lib/api";
 import { PAYMENT_STATUS, CONTRACT_STATUS, SHIPMENT_STATUS, PROVINCE_OPTIONS, label, pillTone, money, date } from "../lib/format";
 import { Spinner, Empty, ErrorTip, Pill, Sheet, Field, Dash, PageHeader, Segmented, showToast, ConfirmDialog, ActiveFilterChips, Pager } from "../components/ui";
 import { AttachmentLink } from "../components/attachment-preview";
 import { ContractFormSheet, PaymentFormSheet } from "../components/crm-forms";
 import { attachmentName } from "../lib/attachments";
 import type { ContractPaymentRow, ContractRow } from "../types";
+import { crmExportFilename, exportDate, saveCrmExcel, type CrmExportFormat } from "../lib/crm-export";
+import { CrmExportPrintArea, type CrmExportPrintContent } from "./crm-export-print";
 
 const TABS = [
   { value: "all", label: "全部" },
@@ -24,6 +26,7 @@ function initialContractTab(filters?: Record<string, string | undefined>): TabVa
 }
 
 export default function ContractsView({ initialFilters, focusId }: { initialFilters?: Record<string, string | undefined>; focusId?: string }) {
+  const canExport = getCachedUser()?.role === "SUPER_ADMIN";
   const [search, setSearch] = useState(initialFilters?.search || "");
   const [tab, setTab] = useState<TabValue>(() => initialContractTab(initialFilters));
   // 合同状态 / 省份筛选：与平台 ContractsPage 同名 query 参数（contractStatus、province）
@@ -52,6 +55,8 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
   const [unlockRequest, setUnlockRequest] = useState<{ contract: ContractRow; reason: string } | null>(null);
   const [deleteRequest, setDeleteRequest] = useState<{ contract: ContractRow; reason: string } | null>(null);
   const [requestSubmitting, setRequestSubmitting] = useState(false);
+  const [exporting, setExporting] = useState<CrmExportFormat | null>(null);
+  const [printContent, setPrintContent] = useState<CrmExportPrintContent | null>(null);
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadRequestRef = useRef(0);
 
@@ -126,6 +131,58 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
     setCreatedStart(""); setCreatedEnd(""); setSignedStart(""); setSignedEnd(""); setOverdueShipment("");
   };
 
+  const exportContracts = async (format: CrmExportFormat) => {
+    setExporting(format);
+    try {
+      const response = await api<ContractRow[] | { items: ContractRow[] }>("/api/contracts", {
+        query: {
+          search,
+          tab: tab === "all" ? undefined : tab,
+          salesUserId: salesUserId || undefined,
+          kpiSalesUserId: kpiSalesUserId || undefined,
+          region: region || undefined,
+          province: province || undefined,
+          businessLine: businessLine || undefined,
+          contractStatus: contractStatus || undefined,
+          createdStart: createdStart || undefined,
+          createdEnd: createdEnd || undefined,
+          signedStart: signedStart || undefined,
+          signedEnd: signedEnd || undefined,
+          overdueShipment: overdueShipment || undefined,
+          exportFormat: format,
+        },
+      });
+      const rows = Array.isArray(response) ? response : response.items || [];
+      const headers = ["合同编号", "客户名称", "设备名称", "业务员", "币种", "合同金额", "已收金额", "未收金额", "回款状态", "合同状态", "签订日期", "预计发货日期"];
+      const exportRows = rows.map((contract) => [
+        contract.contractNo,
+        contract.customer?.companyName || "",
+        contract.equipmentName || contract.equipmentModel || "",
+        contract.salesUser?.name || "未分配",
+        contract.currency || "CNY",
+        Number(contract.amount || 0),
+        Number(contract.paidAmount || 0),
+        Number(contract.unpaidAmount || 0),
+        label(PAYMENT_STATUS, contract.paymentStatus),
+        label(CONTRACT_STATUS, contract.contractStatus),
+        exportDate(contract.signedDate),
+        exportDate(contract.estimatedShipmentDate),
+      ]);
+      const subtitle = `筛选结果 ${rows.length} 条 · 导出时间 ${new Date().toLocaleString("zh-CN")}`;
+      if (format === "excel") {
+        const saved = await saveCrmExcel({ filename: crmExportFilename("合同管理", "xlsx"), sheetName: "合同列表", headers, rows: exportRows });
+        if (saved) showToast(`已保存 ${rows.length} 条合同记录`, "success");
+      } else {
+        setPrintContent({ title: "合同管理", subtitle, headers, rows: exportRows });
+      }
+    } catch (reason) {
+      showToast((reason as Error).message || "合同导出失败", "error");
+    } finally {
+      setExporting(null);
+    }
+  };
+  const clearPrintContent = useCallback(() => setPrintContent(null), []);
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="px-6 pt-5 pb-4">
@@ -140,6 +197,16 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
           }
         >
           <Segmented options={TABS} value={tab} onChange={setTab} />
+          {canExport && (
+            <>
+              <button className="btn-ghost" disabled={exporting !== null} onClick={() => void exportContracts("excel")}>
+                <FileSpreadsheet size={15} /> {exporting === "excel" ? "导出中…" : "导出 Excel"}
+              </button>
+              <button className="btn-ghost" disabled={exporting !== null} onClick={() => void exportContracts("pdf")}>
+                <FileText size={15} /> {exporting === "pdf" ? "准备 PDF…" : "导出 PDF"}
+              </button>
+            </>
+          )}
           <select className="input !w-auto" value={contractStatus} onChange={(e) => setContractStatus(e.target.value)} aria-label="合同状态筛选">
             <option value="">全部状态</option>
             {Object.keys(CONTRACT_STATUS).map((s) => (
@@ -354,6 +421,7 @@ export default function ContractsView({ initialFilters, focusId }: { initialFilt
           </div>
         </Sheet>
       )}
+      <CrmExportPrintArea content={printContent} onDone={clearPrintContent} />
     </div>
   );
 }

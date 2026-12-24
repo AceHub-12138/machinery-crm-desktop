@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, RefreshCw, ChevronLeft, ChevronRight, Phone, FileText, History, Plus, PenLine, Eye } from "lucide-react";
+import { Search, RefreshCw, ChevronLeft, ChevronRight, Phone, FileText, FileSpreadsheet, History, Plus, PenLine, Eye } from "lucide-react";
 import { api, getCachedUser } from "../lib/api";
 import {
   CUSTOMER_STATUS,
@@ -16,12 +16,14 @@ import {
   date,
   dateTime,
 } from "../lib/format";
-import { Spinner, Empty, ErrorTip, Pill, Sheet, Field, Dash, PageHeader, ConfirmDialog, notify } from "../components/ui";
+import { Spinner, Empty, ErrorTip, Pill, Sheet, Field, Dash, PageHeader, ConfirmDialog, notify, showToast } from "../components/ui";
 import { CustomerFormSheet, ContractFormSheet, FollowFormSheet } from "../components/crm-forms";
 import { QuoteFormSheet } from "../components/quote-forms";
 import { QuoteDetailSheet } from "../components/quote-detail";
 import { QUOTE_LOCKED_MESSAGE, quoteContractAction, quoteSummary } from "../lib/quotes";
 import type { CustomerRow, FollowRecordRow, CustomerQuoteRow, QuoteContractLink } from "../types";
+import { crmExportFilename, exportDate, saveCrmExcel, type CrmExportFormat } from "../lib/crm-export";
+import { CrmExportPrintArea, type CrmExportPrintContent } from "./crm-export-print";
 
 const STATUS_OPTIONS = ["NEW_LEAD", "CONTACTED", "QUOTED", "NEGOTIATING", "WON", "LOST", "INACTIVE"];
 
@@ -52,6 +54,8 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
   const [followForm, setFollowForm] = useState<CustomerRow | null>(null);
   const [quoteForm, setQuoteForm] = useState<CustomerRow | null>(null);
   const [detailRefresh, setDetailRefresh] = useState(0);
+  const [exporting, setExporting] = useState<CrmExportFormat | null>(null);
+  const [printContent, setPrintContent] = useState<CrmExportPrintContent | null>(null);
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadRequestRef = useRef(0);
 
@@ -140,11 +144,71 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
       setSearch(v);
     }, 400);
   };
+  const clearPrintContent = useCallback(() => setPrintContent(null), []);
+
+  const exportCustomers = async (format: CrmExportFormat) => {
+    setExporting(format);
+    try {
+      const response = await api<{ customers: CustomerRow[] }>("/api/customers", {
+        query: {
+          search,
+          status,
+          level,
+          province: province || undefined,
+          assignedUserId: assignedUserId || undefined,
+          followUp: followUp || undefined,
+          region: region || undefined,
+          city: city || undefined,
+          tag: tag || undefined,
+          businessLine: businessLine || undefined,
+          kpiSalesUserId: kpiSalesUserId || undefined,
+          createdStart: createdStart || undefined,
+          createdEnd: createdEnd || undefined,
+          exportFormat: format,
+        },
+      });
+      const rows = response.customers || [];
+      const headers = ["客户名称", "联系人", "电话", "邮箱", "地区", "等级", "客户状态", "负责人", "最近跟进", "下次跟进"];
+      const exportRows = rows.map((customer) => [
+        customer.companyName,
+        customer.contactName,
+        customer.phone || "",
+        customer.email || "",
+        [customer.province, customer.city].filter(Boolean).join(" "),
+        label(CUSTOMER_LEVEL, customer.customerLevel),
+        label(CUSTOMER_STATUS, customer.status),
+        customer.assignedUser?.name || "未分配",
+        exportDate(customer.lastFollowDate),
+        exportDate(customer.nextFollowDate),
+      ]);
+      const subtitle = `筛选结果 ${rows.length} 条 · 导出时间 ${new Date().toLocaleString("zh-CN")}`;
+      if (format === "excel") {
+        const saved = await saveCrmExcel({ filename: crmExportFilename("客户管理", "xlsx"), sheetName: "客户列表", headers, rows: exportRows });
+        if (saved) showToast(`已保存 ${rows.length} 条客户记录`, "success");
+      } else {
+        setPrintContent({ title: "客户管理", subtitle, headers, rows: exportRows });
+      }
+    } catch (reason) {
+      showToast((reason as Error).message || "客户导出失败", "error");
+    } finally {
+      setExporting(null);
+    }
+  };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="px-6 pt-5 pb-4">
         <PageHeader title="客户管理" sub={`共 ${pagination?.total ?? "…"} 家 · 只显示您权限范围内的客户`}>
+          {user?.role === "SUPER_ADMIN" && (
+            <>
+              <button className="btn-ghost" disabled={exporting !== null} onClick={() => void exportCustomers("excel")}>
+                <FileSpreadsheet size={15} /> {exporting === "excel" ? "导出中…" : "导出 Excel"}
+              </button>
+              <button className="btn-ghost" disabled={exporting !== null} onClick={() => void exportCustomers("pdf")}>
+                <FileText size={15} /> {exporting === "pdf" ? "准备 PDF…" : "导出 PDF"}
+              </button>
+            </>
+          )}
           <button className="btn-brand" onClick={() => setCustForm({ mode: "create" })}>
             <Plus size={15} /> 新建客户
           </button>
@@ -320,6 +384,7 @@ export default function CustomersView({ focusId, initialFilters }: { focusId?: s
           }}
         />
       )}
+      <CrmExportPrintArea content={printContent} onDone={clearPrintContent} />
     </div>
   );
 }
