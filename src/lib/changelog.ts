@@ -10,6 +10,16 @@ export const APP_NAME = "大川Pro CRM桌面版";
 
 export const CHANGELOG: VersionRelease[] = [
   {
+    version: "1.2.3",
+    date: "2026-12-25",
+    notes: [
+      "工作台卡片统一标题和数据左对齐，长数字按可用空间自适应显示",
+      "新增库存出入库月报，可按日期和类型筛选、导出 Excel 并打印",
+      "客户和合同导出支持日期筛选，导出完整筛选结果；合同表增加主产品、选配件数量和备注",
+      "客户与合同导出仅管理员可用",
+    ],
+  },
+  {
     version: "1.2.2",
     date: "2026-12-15",
     notes: [

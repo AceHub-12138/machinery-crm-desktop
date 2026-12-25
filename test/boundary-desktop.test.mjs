@@ -70,7 +70,7 @@ test("发版前清单：提醒计数去重、合同页头标注本页、表单 S
   assert.match(read("src/views/erp/BomPage.tsx"), /dismissible=\{!saving\}/);
   assert.match(read("src/views/erp/StockCheckPage.tsx"), /dismissible=\{!submitting\}/);
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "1.2.2");
+  assert.equal(pkg.version, "1.2.3");
 });
 
 test("预览审批夹具支持分页，ERP 写白名单不再覆盖全部 /api/erp 前缀", () => {
@@ -81,13 +81,17 @@ test("预览审批夹具支持分页，ERP 写白名单不再覆盖全部 /api/e
 });
 
 
-test("1.2.2 更新说明存在且版本号与 package.json 一致", () => {
+test("1.2.3 更新说明存在且系统设置读取安装包版本", () => {
   const changelog = read("src/lib/changelog.ts");
   const pkg = JSON.parse(read("package.json"));
+  const settings = read("src/views/SettingsView.tsx");
   const first = changelog.match(/version: "([^"]+)"/);
   assert.equal(first?.[1], pkg.version);
-  assert.match(changelog, /version: "1\.2\.2"/);
-  assert.match(changelog, /报价币种跟随所选产品/);
+  assert.match(changelog, /version: "1\.2\.3"/);
+  assert.match(changelog, /工作台卡片统一标题和数据左对齐/);
+  assert.match(changelog, /客户与合同导出仅管理员可用/);
+  assert.match(settings, /appVersion \|\| CURRENT_RELEASE\.version/);
+  assert.match(settings, /appVersion !== CURRENT_RELEASE\.version/);
 });
 
 test("发货页头分页时显示总数与本页条数，不再把本页 20 条写成共 N 条", () => {
